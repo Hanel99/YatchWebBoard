@@ -1,0 +1,12 @@
+{
+  "rules": {
+    "rooms": {
+      "MAIN": {
+        "data": {
+          ".read": "auth != null",
+          ".write": "auth != null"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>야추 점수판</title><style>
+:root{font-family:system-ui,'Malgun Gothic',sans-serif;color:#171717;background:#f4f4f2}*{box-sizing:border-box}body{margin:0;padding:24px 12px}.wrap{max-width:1050px;margin:auto}header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:18px}h1{margin:0;font-size:30px}p{color:#555;margin:5px 0}.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:16px 0}button{border:2px solid #242424;background:white;padding:9px 13px;border-radius:8px;font-weight:700;cursor:pointer}button:disabled{opacity:.35;cursor:default}.primary{background:#ffdb53}.danger{color:#b21e1e}.sheet{overflow-x:auto;background:white;border:2px solid #222;padding:8px;border-radius:5px;box-shadow:0 5px 20px #0001}table{border-collapse:collapse;width:100%;table-layout:fixed;min-width:550px}th,td{border:3px solid #292929;height:62px;text-align:center;padding:0}th:first-child,td:first-child{width:31%;text-align:left;padding:0 10px}thead th{background:#282828;color:white;height:52px}thead input{color:white;background:transparent;font-weight:800;text-align:center}input{font:inherit;min-width:0;max-width:100%;border:0;background:transparent;outline:none}input:focus{background:#fff9cc;box-shadow:inset 0 0 0 2px #b18b00}input.score{width:100%;height:100%;text-align:center;font-size:22px;font-weight:700}input.name{width:100%;height:48px;font-size:15px}tbody td:nth-child(even),thead th:nth-child(even){background:#ffe16a}tbody tr.summary td{background:#a4a4a4;color:white;font-size:20px;font-weight:800}tbody tr.summary td:first-child{background:#292929;color:white;font-size:15px}tbody tr.total td{background:#ffda4f;font-size:25px;font-weight:900}tbody tr.total td:first-child{background:#292929;color:white;font-size:22px}.section td{border:0;height:10px;background:white!important}.rule-name{width:100%;height:55px;font-size:17px;font-weight:700}.hint{font-size:12px;color:#666;margin-top:12px}.stat{font-weight:700}.foot{margin:18px 0;color:#666;font-size:13px}@media(max-width:650px){body{padding:12px 6px}h1{font-size:24px}th,td{height:56px}th:first-child,td:first-child{width:36%;padding:0 5px}input.score{font-size:18px}.rule-name{font-size:14px}button{padding:8px 10px}}
+ .room{display:flex;gap:8px;flex-wrap:wrap;align-items:center;background:#fff;border:2px solid #222;padding:12px;border-radius:9px;margin:12px 0}.room input{border:1px solid #aaa;border-radius:6px;padding:9px;width:170px}.room small{width:100%;color:#555}.room .active{color:#176a34;font-weight:800}
+/* Mobile-first scoreboard improvements */
+.sheet{overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
+#board{min-width:100%}
+#board thead{position:relative;z-index:5}
+#board tr.total{position:sticky;bottom:0;z-index:6}#board tr.total td{box-shadow:0 -2px 5px #1e293b22}
+#board th:first-child,#board td:first-child{position:sticky;left:0;z-index:2;background:#fff;box-shadow:2px 0 0 #292929;width:116px}
+#board thead th:first-child{background:#282828;z-index:4}
+#board tr.summary td:first-child,#board tr.total td:first-child{background:#292929;z-index:3}
+#board .section td:first-child{position:static;box-shadow:none}
+.mobile-tip{display:none;color:#555;font-size:12px;margin:8px 2px}
+@media(max-width:650px){
+ body{padding:10px 8px 28px}.wrap{width:100%}header{gap:7px;margin-bottom:10px}header p{font-size:12px}h1{font-size:23px}
+ .room{padding:9px;gap:6px;font-size:12px;margin:8px 0}.room small{font-size:11px}
+ .toolbar{display:grid;grid-template-columns:auto 36px 34px 36px auto 36px 34px 36px;gap:4px;margin:12px 0;font-size:12px;align-items:center}
+ .toolbar span[style]{margin-left:4px!important}.toolbar button{padding:7px 0;border-width:1.5px}.toolbar .undo-btn{grid-column:1/-1;padding:10px}.toolbar .danger{grid-column:1/-1;margin-left:0!important;margin-top:4px;padding:10px}
+ .sheet{padding:0;border-width:1px;border-radius:7px}
+ #board{table-layout:fixed}#board th,#board td{height:54px;border-width:1.5px}
+ #board th:first-child,#board td:first-child{width:92px;padding:0 4px;font-size:11px;line-height:1.2}
+ #board thead th{height:44px}#board input.name{font-size:13px;height:42px;padding:2px}#board input.score{font-size:17px;min-height:50px}
+ #board .rule-name{font-size:16px;height:50px}
+ #board tr.summary td{font-size:16px}#board tr.summary td:first-child{font-size:12px}
+ #board tr.total td{font-size:20px}#board tr.total td:first-child{font-size:16px}
+ .mobile-tip{display:block}.hint,.foot{font-size:11px;line-height:1.5}
+}
+@media(max-width:390px){.toolbar{grid-template-columns:auto 30px 25px 30px auto 30px 25px 30px;gap:3px}.toolbar span{font-size:11px}#board th:first-child,#board td:first-child{width:82px}#board input.name{font-size:11px}#board input.score{font-size:16px}}
+
+.toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#252525;color:#fff;padding:13px 18px;border-radius:10px;box-shadow:0 8px 28px #0005;z-index:201;max-width:min(94vw,480px);font-weight:700;text-align:center;opacity:0;pointer-events:none;transition:opacity .2s}.toast.show{opacity:1}.score.invalid{background:#ffe1df!important;box-shadow:inset 0 0 0 2px #dc3535!important}.rules-help{border:1px solid #ccc;background:#fff;border-radius:8px;padding:10px 14px;margin:12px 0;font-size:13px}.rules-help summary{cursor:pointer;font-weight:800}.rules-help p{margin:8px 0}.undo-btn{background:#e9f2ff}.undo-btn:disabled{opacity:.4}.validation-note{font-size:12px;color:#5c5c5c;margin:8px 0}
+
+#board .bot-head{background:#dcebf8!important;color:#111!important}#board .bot-cell{background:#eaf3fb!important;font-size:20px;font-weight:800;color:#111!important}#board tr.total .bot-cell{background:#ffda4f!important}#board tr.summary .bot-cell{background:#e4e4e4!important}#rerollBot{background:#dcebf8}@media(max-width:650px){.toolbar{display:flex;flex-wrap:wrap}.toolbar button{padding:8px 10px}#board .bot-cell{font-size:18px}}
+/* High-contrast light theme: all scoreboard text is dark. */
+:root{color:#111;background:#f4f4f2;color-scheme:light}
+#board th,#board td,#board input,#board input::placeholder{color:#111!important}
+#board thead th,#board thead th:first-child{background:#f2f2ef!important;color:#111!important}
+#board thead input{color:#111!important}
+#board tr.summary td,#board tr.summary td:first-child{background:#e4e4e4!important;color:#111!important}
+#board tr.total td:first-child{background:#e4e4e4!important;color:#111!important}
+#board tr.total td{color:#111!important}
+#board input.score,#board input.name,#board .rule-name{caret-color:#111}
+#board input:focus{background:#fff9cc!important;color:#111!important}
+#board input.invalid{color:#111!important}
+button,button.danger,.room,.rules-help,.toast{color:#111}
+.toast{background:#fff4cf;color:#111;border:2px solid #333}
+
+/* Modern responsive redesign */
+:root{font-family:Inter,system-ui,'Malgun Gothic',sans-serif;background:#f5f7fb;color:#172033}
+body{padding:28px 16px 50px}.wrap{max-width:1240px}header{margin-bottom:20px}h1{font-size:clamp(26px,4vw,36px);letter-spacing:-1.2px}header p{color:#64748b;font-size:14px}
+.room{border:1px solid #e2e8f0;border-radius:16px;box-shadow:0 5px 22px #1e293b0a;padding:14px 18px;background:white}
+.toolbar{background:#fff;padding:13px 15px;border:1px solid #e2e8f0;border-radius:16px;box-shadow:0 5px 22px #1e293b0a}
+button{border:1px solid #cbd5e1;border-radius:10px;padding:10px 14px;background:#fff;color:#172033;transition:background .15s,transform .1s}button:hover:not(:disabled){background:#eff6ff}button:active:not(:disabled){transform:scale(.98)}.primary{background:#fcd34d;border-color:#fbbf24}.danger{color:#b91c1c;border-color:#fecaca}
+.sheet{padding:0;border:1px solid #dbe3ee;border-radius:17px;box-shadow:0 12px 32px #1e293b14}
+#board{border-collapse:separate;border-spacing:0}#board th,#board td{border:0;border-right:1px solid #e1e6ef;border-bottom:1px solid #e1e6ef;height:55px}
+#board th:first-child,#board td:first-child{font-weight:700;padding-left:17px}#board thead th,#board thead th:first-child{background:#e9eff8!important}#board tbody td:nth-child(even){background:#fffae8}#board .bot-head{background:#e0efff!important}#board .bot-cell{background:#f0f7ff!important}
+#board tr.summary td,#board tr.summary td:first-child{background:#edf2f8!important}#board tr.total td{background:#fef3c7!important}#board tr.total td:first-child{background:#fde68a!important}
+#board .section td{height:12px;background:#f5f7fb!important}#board input.score{font-size:20px}#board input:disabled{opacity:1;color:#374151!important;cursor:default}#board input.name:disabled{font-weight:750}
+.rules-help{border-radius:14px;border-color:#e2e8f0}.validation-note,.hint,.foot{color:#64748b}
+.login-overlay{position:fixed;inset:0;z-index:200;background:#111827aa;display:grid;place-items:center;padding:16px;backdrop-filter:blur(7px)}.login-overlay[hidden]{display:none}.login-card{width:min(100%,420px);background:#fff;border-radius:22px;padding:30px;box-shadow:0 30px 80px #0004}.login-card h2{font-size:26px;margin:0 0 8px}.login-card p{line-height:1.6}.login-card input{width:100%;max-width:none;border:1px solid #cbd5e1;background:#f8fafc;padding:14px;border-radius:12px;font-size:17px;margin:18px 0 12px}.login-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}.login-actions button{padding:13px 8px}.login-actions .primary{background:#fcd34d}.role-tag{font-size:12px;border-radius:30px;padding:6px 10px;background:#e0f2fe;color:#075985;font-weight:800}.room small{line-height:1.5}
+@media(max-width:650px){body{padding:12px 9px 32px}.sheet{border-radius:12px}#board th:first-child,#board td:first-child{padding-left:8px}.toolbar{display:flex;gap:6px;padding:10px}.toolbar button{padding:8px 10px}.login-card{padding:22px}}
+.login-card{max-height:calc(100dvh - 32px);overflow-y:auto}.admin-login{margin-top:18px;border-top:1px solid #e2e8f0;padding-top:14px}.admin-login summary{cursor:pointer;font-weight:700}.admin-login button{margin:4px 6px 4px 0}.admin-login p{font-size:12px}.login-overlay[hidden]{display:none!important}
+.rule-roulette{width:min(640px,calc(100% - 32px));max-height:calc(100dvh - 32px);padding:0;background:#fff;border:2px solid #292929;border-radius:12px;color:#171717;text-align:center;box-shadow:0 18px 60px #0004}
+.rule-roulette::backdrop{background:#0006;backdrop-filter:blur(6px)}
+.rule-roulette-body{display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;gap:12px;padding:24px 16px}
+.rule-roulette-values{display:grid;gap:6px;width:100%;min-width:0}
+.rule-roulette-values strong+strong{border-top:1px solid #29292926}
+.rule-roulette-actions{min-height:42px}
+.rule-roulette-status{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.rule-roulette h2{margin:0;font-size:1.15rem}
+.rule-roulette strong{display:flex;align-items:center;justify-content:safe center;width:100%;height:3rem;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;color:#272727;font-size:18px;line-height:1.15}
+.rule-roulette strong span{display:block;flex:none;white-space:nowrap}
+.rule-roulette.is-decided{background:#fff1ad;border-color:#9b6b00}
+.rule-roulette.is-decided strong span{animation:roulette-pop 420ms ease-out}
+@keyframes roulette-pop{0%{transform:scale(.82)}55%{transform:scale(1)}75%{transform:scale(.96)}100%{transform:scale(1)}}
+@media(prefers-reduced-motion:reduce){.rule-roulette.is-decided strong span{animation:none}}
+/* 한 화면 맞춤: 항목 칸은 좁게, 플레이어 칸은 인원 수(--cols)에 맞춰 글자·칸 크기를 줄인다. */
+.sheet{container-type:inline-size}
+#board{min-width:0!important;width:100%;table-layout:fixed;--label-w:clamp(58px,16cqw,128px);--col-w:calc((100cqw - var(--label-w)) / var(--cols,3))}
+#board th:first-child,#board td:first-child{width:var(--label-w)!important;padding:0 3px 0 clamp(5px,1.3cqw,14px)!important;font-size:clamp(10.5px,2.5cqw,15px)!important;line-height:1.2;word-break:keep-all;overflow-wrap:anywhere}
+#board th,#board td{height:clamp(44px,8cqw,55px)}
+#board input.score{font-size:clamp(14px,calc(var(--col-w) * .3),22px)!important;min-height:0!important}
+#board .bot-cell{font-size:clamp(14px,calc(var(--col-w) * .3),20px)!important}
+#board thead th{height:clamp(38px,7cqw,50px)}
+#board input.name{font-size:clamp(11px,calc(var(--col-w) * .16),15px)!important;height:100%!important;padding:0 2px!important;text-overflow:ellipsis}
+#board .bot-head{font-size:clamp(11px,calc(var(--col-w) * .16),15px)}
+#board tr.summary td{font-size:clamp(11.5px,calc(var(--col-w) * .22),19px)!important}
+#board tr.total td{font-size:clamp(15px,calc(var(--col-w) * .32),25px)!important}
+#board tr.summary td:first-child{font-size:clamp(9.5px,2.6cqw,15px)!important;white-space:nowrap;letter-spacing:-.3px}
+#board tr.total td:first-child{font-size:clamp(13px,4cqw,22px)!important;white-space:nowrap}
+#board .rule-name{font-size:clamp(10.5px,2.5cqw,16px)!important;height:clamp(40px,8cqw,52px)!important}
+#board .section td{height:8px!important}
+#board tr.total{position:relative;z-index:6}
+#board tr.total.floating td{box-shadow:0 -6px 14px -4px #1e293b55}
+.mobile-tip{display:none!important}
+</style></head><body><div id="loginOverlay" class="login-overlay"><div class="login-card"><h2>🎲 야추에 오신 걸 환영해요</h2><p>게임 참가는 이름을 입력하세요. 관전은 이름 없이 바로 볼 수 있어요.</p><input id="loginName" maxlength="20" autocomplete="nickname" placeholder="이름 또는 아이디"><div class="login-actions"><button id="joinGame" class="primary">게임 참가</button><button id="watchGame">관전하기</button></div><details class="admin-login"><summary>관리자 접속 / 비상 복구</summary><p>관리자 이름을 입력하세요. 참가 칸 없이 관리할 수 있습니다.</p><button id="adminAccess">관리자 접속</button><button id="recoverAccess" class="danger">관리자 비상 복구</button><p>비상 복구는 점수를 보존하고 기존 접속을 모두 해제합니다.</p></details><p style="font-size:12px">관전은 이름 없이도 가능합니다. 관리자도 관전하기를 누르면 읽기 전용입니다.</p></div></div><div id="leaveOverlay" class="login-overlay" hidden=""><div class="login-card"><h2>게임에서 나가기</h2><p>점수를 보관하면 같은 이름으로 다시 참가할 수 있어요.</p><div class="login-actions" style="display:flex;flex-direction:column;gap:10px"><button id="leaveKeep" class="primary">기록 유지하고 나가기</button><button id="leaveDelete" class="danger">내 기록 삭제하고 나가기</button><button id="leaveCancel">취소</button></div></div></div><div class="wrap"><header><div><h1>🎲 야추 점수판</h1><p>점수를 입력하면 보너스와 총점이 자동으로 계산됩니다.</p></div><div class="stat" id="status">연결 대기 중</div></header><div class="room"><strong>공용 실시간 점수판</strong><span class="role-tag" id="roleTag">입장 대기</span><button id="leaveGame">나가기</button><button id="managePlayers" class="danger" hidden="">참가자 관리</button><button id="resetSessions" class="danger" hidden="" disabled="">접속 상태 초기화</button><span class="active" id="roomStatus">공용 점수판 연결 중…</span><button id="retryConnect">다시 연결</button><small>참가자는 자신의 점수만 수정하고 관전자는 읽기 전용입니다. 관리자는 모든 칸을 편집할 수 있습니다.</small></div><div class="toolbar"><span>플레이어</span><button id="minusPlayer" disabled="">−</button><strong id="playerCount">–</strong><button id="plusPlayer" disabled="">＋</button><span id="ruleLabel" style="margin-left:12px">로컬룰</span><button id="minusRule" disabled="">−</button><strong id="ruleCount">–</strong><button id="plusRule" disabled="">＋</button><button type="button" id="spinRuleRoulette" aria-controls="ruleRoulette" hidden="">🎡 로컬룰 룰렛</button><button id="toggleBot" type="button" disabled="">🤖 봇 켜기</button><button class="primary" id="rerollBot" title="봇 점수를 새로 생성합니다" disabled="" hidden="">🎲 봇 리롤</button><button class="undo-btn" id="undo" disabled="" title="이 브라우저에서 마지막으로 변경한 점수를 되돌립니다">↶ 점수 실행 취소</button><button class="danger" id="reset" style="margin-left:auto" disabled="">새 게임</button></div>
+<dialog id="ruleRoulette" class="rule-roulette" aria-labelledby="ruleRouletteHeading">
+  <div class="rule-roulette-body">
+    <h2 id="ruleRouletteHeading">로컬룰 룰렛</h2>
+    <div id="ruleRouletteValues" class="rule-roulette-values" aria-hidden="true">
+      <strong><span></span></strong>
+      <strong><span></span></strong>
+      <strong><span></span></strong>
+    </div>
+    <span id="ruleRouletteStatus" role="status" class="rule-roulette-status"></span>
+    <form method="dialog" class="rule-roulette-actions">
+      <button type="submit" id="closeRuleRoulette" class="primary" hidden="">OK</button>
+    </form>
+  </div>
+</dialog>
+<div class="mobile-tip" id="mobileTip">플레이어가 많으면 표를 좌우로 밀어서 볼 수 있어요. 왼쪽 항목은 고정됩니다.</div><div class="sheet"><table id="board"></table></div><div class="validation-note">잘못된 점수는 저장되지 않습니다. 「점수 실행 취소」는 이 기기에서 마지막으로 수정한 점수만 되돌리며, 다른 사람이 그 칸을 수정했다면 취소하지 않습니다.</div><details class="rules-help"><summary>점수 입력 규칙 보기</summary><p>Aces~Sixes: 해당 숫자의 배수, 최대 5개 (예: Sixes 0·6·12·18·24·30).</p><p>초이스: 주사위 5개 합계 5~30점 (0점 처리 가능). 포카인드: 같은 숫자 4개 이상, 다섯 주사위 합계.</p><p>풀하우스: 같은 눈 3개+2개 또는 5개 모두 같은 눈, 주사위 5개 합계 (6×5=30점 허용). 스몰 스트레이트 0/15, 라지 스트레이트 0/30, 야추 0/50.</p><p>상단 합계 63점 이상이면 +35점. 로컬룰은 자유로운 정수 입력을 허용합니다.</p><p>이 점수판은 주사위 조합 자체를 입력받지 않으므로 실제 굴린 주사위와 점수가 일치하는지까지는 확인하지 않습니다. 추가 야추 보너스·조커룰은 자동 처리하지 않습니다.</p></details><div class="toast" id="toast" role="alert" aria-live="assertive"></div><div class="hint">Aces~Sixes는 각 숫자의 합계 점수를 입력하세요. 상단 합계가 63점 이상이면 35점이 추가됩니다. 로컬룰 점수도 총점에 포함됩니다.</div><div class="foot">모든 사용자가 하나의 공용 점수판을 함께 사용합니다. 이름 기반 권한은 화면 수준의 제한이며, 보안 인증은 아닙니다.</div></div><script src="./firebase-config.js"></script><script>
+// index.html만 업로드해도 연결되도록 공개 웹 설정을 내장한다. firebase-config.js가 있으면 그 값을 우선 사용한다.
+window.YACHT_FIREBASE_CONFIG=window.YACHT_FIREBASE_CONFIG||{apiKey:'AIzaSyDMrPDnkZ6xlzR8O2_Wch-Y1T0f2EH8ruE',authDomain:'smyacht-f8f84.firebaseapp.com',databaseURL:'https://smyacht-f8f84-default-rtdb.firebaseio.com',projectId:'smyacht-f8f84',storageBucket:'smyacht-f8f84.firebasestorage.app',messagingSenderId:'160628329933',appId:'1:160628329933:web:0ac6a0f7dfa7b459d0c884'};
+</script><script type="module">
+
+const rouletteButton=document.getElementById('spinRuleRoulette');
+const roulettePanel=document.getElementById('ruleRoulette');
+const rouletteHeading=document.getElementById('ruleRouletteHeading');
+const rouletteValues=document.getElementById('ruleRouletteValues');
+const rouletteLabels=rouletteValues.querySelectorAll('strong span');
+const rouletteStatus=document.getElementById('ruleRouletteStatus');
+const rouletteClose=document.getElementById('closeRuleRoulette');
+rouletteButton.addEventListener('click',SpinRuleRoulette);
+roulettePanel.addEventListener('cancel',event=>event.preventDefault());
+roulettePanel.addEventListener('close',()=>{
+ rouletteButton.disabled=false;
+ rouletteButton.focus();
+});
+
+function SpinRuleRoulette(){
+ if(roulettePanel.open)return;
+ const options=new Set(Array.from(state.rules,(rule,index)=>String(rule??'').trim()||`로컬룰 ${index+1}`));
+ options.add('꽝');
+ options.add('원하는 거 하나 고르기!');
+ const pool=Array.from(options);
+ const resultCount=rouletteLabels.length;
+ if(pool.length<resultCount){
+  warn('서로 다른 룰렛 후보가 3개 이상 필요합니다.');
+  return;
+ }
+
+ ShuffleRouletteOptions();
+ const winners=pool.slice(0,resultCount);
+ roulettePanel.classList.remove('is-decided');
+ rouletteClose.hidden=true;
+ rouletteButton.disabled=true;
+ rouletteHeading.textContent='두구두구…';
+ rouletteStatus.textContent='';
+ roulettePanel.showModal();
+
+ if(window.matchMedia('(prefers-reduced-motion: reduce)').matches){
+  ShowResult();
+  return;
+ }
+
+ const previewCount=pool.length*3;
+ let shown=0;
+ ShowPreview();
+
+ function ShuffleRouletteOptions(){
+  for(let index=0;index<resultCount;index++){
+   const other=index+Math.floor(Math.random()*(pool.length-index));
+   const option=pool[index];
+   pool[index]=pool[other];
+   pool[other]=option;
+  }
+ }
+
+ function ShowLabels(labels){
+  for(let index=0;index<resultCount;index++){
+   rouletteLabels[index].textContent=labels[index];
+  }
+ }
+
+ function ShowPreview(){
+  ShuffleRouletteOptions();
+  ShowLabels(pool);
+  shown++;
+  const progress=shown/previewCount;
+  window.setTimeout(shown===previewCount?ShowResult:ShowPreview,45+390*progress**3);
+ }
+
+ function ShowResult(){
+  rouletteHeading.textContent='🎉 빰! 결과 발표';
+  ShowLabels(winners);
+  rouletteStatus.textContent='룰렛 결과: '+winners.join(', ');
+  roulettePanel.classList.add('is-decided');
+  rouletteClose.hidden=false;
+ }
+}
+const pinnedBoard=document.getElementById('board');
+let pinnedHead=null;
+let pinnedHeaderFrame=null;
+let pinnedHeaderOffset=0;
+let pinnedBoardTop=0;
+let pinnedMaxOffset=0;
+let pinnedMetricsDirty=true;
+let pinnedTotal=null;
+let pinnedTotalBottom=0;
+let pinnedTotalMin=0;
+let pinnedTotalOffset=0;
+
+function SchedulePinnedHeader(){
+ if(pinnedHeaderFrame===null)pinnedHeaderFrame=requestAnimationFrame(UpdatePinnedHeader);
+}
+
+function InvalidatePinnedHeader(){
+ pinnedMetricsDirty=true;
+ SchedulePinnedHeader();
+}
+
+function UpdatePinnedHeader(){
+ pinnedHeaderFrame=null;
+ const scrollY=window.scrollY;
+ if(pinnedMetricsDirty){
+  const tableHead=pinnedBoard.tHead;
+  if(!tableHead)return;
+  if(tableHead!==pinnedHead)pinnedHeaderOffset=0;
+  pinnedHead=tableHead;
+  const bounds=pinnedBoard.getBoundingClientRect();
+  pinnedBoardTop=bounds.top+scrollY;
+  pinnedMaxOffset=Math.max(0,bounds.height-tableHead.offsetHeight);
+  const totalRow=pinnedBoard.querySelector('tr.total');
+  if(totalRow!==pinnedTotal)pinnedTotalOffset=0;
+  pinnedTotal=totalRow;
+  if(totalRow){
+   // 현재 적용된 이동량을 빼서 표 안의 원래 위치를 구한다.
+   const rowTop=totalRow.getBoundingClientRect().top-bounds.top-pinnedTotalOffset;
+   pinnedTotalBottom=pinnedBoardTop+rowTop+totalRow.offsetHeight;
+   pinnedTotalMin=-Math.max(0,rowTop-tableHead.offsetHeight);
+  }
+  pinnedMetricsDirty=false;
+ }
+
+ const offset=Math.min(pinnedMaxOffset,Math.max(0,scrollY-pinnedBoardTop));
+ if(offset!==pinnedHeaderOffset){
+  pinnedHeaderOffset=offset;
+  pinnedHead.style.transform=offset===0?'':'translate3d(0,'+offset+'px,0)';
+ }
+ // 총점 줄: 표 아래쪽이 화면 밖에 있으면 화면 하단에 붙여 둔다.
+ if(pinnedTotal){
+  const lift=Math.max(pinnedTotalMin,Math.min(0,scrollY+window.innerHeight-pinnedTotalBottom));
+  if(lift!==pinnedTotalOffset){
+   pinnedTotalOffset=lift;
+   pinnedTotal.style.transform=lift===0?'':'translate3d(0,'+lift+'px,0)';
+   pinnedTotal.classList.toggle('floating',lift<0);
+  }
+ }
+}
+
+window.addEventListener('scroll',SchedulePinnedHeader,{passive:true});
+window.addEventListener('resize',InvalidatePinnedHeader);
+const pinnedLayoutObserver=new ResizeObserver(InvalidatePinnedHeader);
+pinnedLayoutObserver.observe(pinnedBoard);
+pinnedLayoutObserver.observe(pinnedBoard.closest('.wrap'));
+
+const KEY='yacht-score-v1';let role='none',displayName='',mySlot=-1;const ADMIN_NAME='hanel99';const upper=['⚀ Aces','⚁ Deuces','⚂ Threes','⚃ Fours','⚄ Fives','⚅ Sixes'];const lower=['▦ 초이스','▦ 포카인드','▦ 풀하우스','▰ 스몰 스트레이트','▰ 라지 스트레이트','✣ 야추'];let state;try{state=JSON.parse(localStorage.getItem(KEY))}catch{}if(!state||!Array.isArray(state.players))state={players:['플레이어 1','플레이어 2'],rules:['','','','',''],scores:{}};state.players=state.players.slice(0,5);while(state.players.length<2)state.players.push('플레이어 '+(state.players.length+1));state.rules=(state.rules||[]).slice(0,5);state.botEnabled=state.botEnabled!==false;state.scores=state.scores||{};
+// Nintendo Switch Clubhouse Games: 51 Worldwide Classics — Yacht Dice scoring validation.
+const possiblePoker=new Set();for(let a=1;a<=6;a++)for(let b=1;b<=6;b++)for(let c=1;c<=6;c++)for(let d=1;d<=6;d++)for(let e=1;e<=6;e++){let dice=[a,b,c,d,e],freq={};for(const v of dice)freq[v]=(freq[v]||0)+1;if(Math.max(...Object.values(freq))>=4)possiblePoker.add(a+b+c+d+e)}
+const possibleFullHouse=new Set();for(let triple=1;triple<=6;triple++)for(let pair=1;pair<=6;pair++)if(triple!==pair)possibleFullHouse.add(triple*3+pair*2);for(let face=1;face<=6;face++)possibleFullHouse.add(face*5);
+const undoStack=[];function updateUndoButton(){document.getElementById("undo").disabled=!undoStack.length||role==='watch'||role==='none'}let toastTimer;function warn(msg){const el=document.getElementById('toast');el.textContent=msg;el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),3300)}
+function validateScore(id,raw){if(raw==='')return null;if(!/^(0|[1-9][0-9]*)$/.test(String(raw)))return '앞에 0을 붙이거나 음수·소수는 입력할 수 없습니다.';const n=Number(raw);if(!Number.isSafeInteger(n))return '정수만 입력할 수 있습니다.';if(id.startsWith('r'))return null;if(n===0)return null;if(n<0)return '0점 이상의 점수를 입력하세요.';
+if(/^u[0-5]$/.test(id)){const face=Number(id[1])+1;if(n>face*5||n%face!==0)return `${face}번 항목은 0~${face*5}점 사이의 ${face}의 배수만 가능합니다.`;return null}
+if(id==='l0')return n>=5&&n<=30?null:'초이스는 0점 또는 5~30점만 가능합니다.';
+if(id==='l1')return possiblePoker.has(n)?null:'포카인드는 같은 숫자 4개 이상일 때의 주사위 5개 합계여야 합니다.';
+if(id==='l2')return possibleFullHouse.has(n)?null:'풀하우스는 3개+2개 또는 같은 눈 5개의 주사위 합계여야 합니다.';
+const fixed={'l3':15,'l4':30,'l5':50};if(id in fixed)return n===fixed[id]?null:`이 항목은 0점 또는 ${fixed[id]}점만 가능합니다.`;return null}
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const num=v=>v===''||v==null?0:Number(v)||0;state.botScores=state.botScores||{};let remote=null, remoteReady=false, remoteUnsub=null, db=null, auth=null, firebase=null, remoteQueue=Promise.resolve();
+function HasSession(current,session=activeSession,admin=false){
+ if(!session||!serverConnected||!remoteReady||session.version!==connectionVersion||activeSession!==session)return false;
+ const entry=current?.activeSessions?.[session.token];
+ return entry?.nameKey===session.nameKey&&entry.role===session.role&&(!admin||entry.role==='admin');
+}
+function CanMutateScore(current,session,index,expectedName){
+ if(!HasSession(current,session)||current.players?.[index]!==expectedName)return false;
+ return session.role==='admin'||(session.participating&&NameKey(expectedName)===session.nameKey);
+}
+function QueueMutation(mutator,admin=false){
+ const session=activeSession;
+ const operation=remoteQueue.then(async()=>{
+  if(!remoteReady||!serverConnected)throw Error('연결 후 다시 시도해 주세요.');
+  let authorized=false;
+  const result=await firebase.runTransaction(firebase.ref(db,'rooms/'+remote+'/data'),current=>{
+   authorized=HasSession(current,session,admin);
+   if(!authorized)return;
+   return mutator(current,session);
+  },{applyLocally:false});
+  if(!result.committed)throw Error(authorized?'참가자나 점수가 변경되었습니다. 최신 화면에서 다시 시도해 주세요.':'접속이 해제되었습니다. 다시 입장해 주세요.');
+  return result;
+ });
+ remoteQueue=operation.catch(()=>{});
+ return operation;
+}
+function save(path,value){
+ if(role!=='admin')return;
+ if(!remote){localStorage.setItem(KEY,JSON.stringify(state));return}
+ const match=/^(players|rules)\/([0-4])$/.exec(path||'');if(!match)return;
+ document.getElementById('status').textContent='동기화 중';
+ QueueMutation(current=>{
+  const kind=match[1],index=Number(match[2]);
+  if(!Array.isArray(current[kind])||index>=current[kind].length)return;
+  if(kind==='players'&&current.players[index]!==value){
+   const previousKey=NameKey(current.players[index]),key=NameKey(value);
+   if(Object.values(current.activeSessions||{}).some(entry=>entry.nameKey===previousKey||entry.nameKey===key))return;
+   if(current.players.some((name,i)=>i!==index&&!isEmptySlot(name)&&NameKey(name)===key))return;
+  }
+  current[kind][index]=value;return current;
+ },true).catch(async err=>{
+  warn('저장 실패: '+err.message);
+  try{const snapshot=await firebase.get(firebase.ref(db,'rooms/'+remote+'/data'));if(snapshot.exists())switchState(snapshot.val())}catch{}
+ });
+}
+// Only modify the relevant subtree. Never overwrite the whole shared board.
+async function mutateStructure(kind,delta){if(role!=='admin'){warn('관리자만 변경할 수 있습니다.');return}
+ if(!remote){const arr=kind==='players'?state.players:state.rules;const min=kind==='players'?2:0,max=5;if(delta>0&&arr.length<max)arr.push(kind==='players'?'플레이어 '+(arr.length+1):'');if(delta<0&&arr.length>min){const removed=arr.length-1;arr.pop();for(const key of Object.keys(state.scores)){if(kind==='players'&&key.startsWith(removed+':'))delete state.scores[key];if(kind==='rules'&&key.endsWith(':r'+removed))delete state.scores[key]}}localStorage.setItem(KEY,JSON.stringify(state));render();return}
+ if(!remoteReady){warn('연결 후 다시 시도해주세요.');return}
+ try{
+  const result=await QueueMutation(current=>{
+   // Firebase는 빈 배열을 저장하지 않으므로 로컬룰 0개는 rules 값이 없는 상태로 온다.
+   if(current&&current.rules==null)current.rules=[];
+   if(!current||!Array.isArray(current.players)||!Array.isArray(current.rules))return;
+   const arr=kind==='players'?current.players:current.rules;
+   if(delta>0){if(arr.length>=5)return;arr.push(kind==='players'?'플레이어 '+(arr.length+1):'')}
+   else{if(arr.length<=(kind==='players'?2:0))return;const removed=arr.length-1;arr.pop();current.scores=current.scores||{};for(const key of Object.keys(current.scores)){if(kind==='players'&&key.startsWith(removed+':'))delete current.scores[key];if(kind==='rules'&&key.endsWith(':r'+removed))delete current.scores[key]}}
+   return current;
+  },true);
+  if(!result.committed)warn('변경할 수 없습니다. 최신 점수판을 확인해주세요.');
+ }catch(err){warn('인원/규칙 변경 실패: '+err.message)}
+}
+function isEmptySlot(name){return /^플레이어 [1-5]$/.test(String(name||''))}
+function removeParticipantFromData(current,index,expectedName){
+ if(!current||!Array.isArray(current.players)||current.players[index]!==expectedName||isEmptySlot(expectedName))return;
+ const oldPlayers=current.players,active=[];
+ for(let i=0;i<oldPlayers.length;i++)if(i!==index&&!isEmptySlot(oldPlayers[i]))active.push({name:oldPlayers[i],index:i});
+ const nextPlayers=Array.from({length:oldPlayers.length},(_,i)=>active[i]?.name||'플레이어 '+(i+1));
+ const nextScores={};for(let i=0;i<active.length;i++)for(const [key,value] of Object.entries(current.scores||{})){
+   if(key.startsWith(active[i].index+':'))nextScores[i+key.slice(String(active[i].index).length)]=value;
+ }
+ current.players=nextPlayers;current.scores=nextScores;for(const [token,entry] of Object.entries(current.activeSessions||{})){if(entry.nameKey===NameKey(expectedName))delete current.activeSessions[token]}return current;
+}
+async function removeParticipant(index){
+ if(role!=='admin')return;const name=state.players[index];if(isEmptySlot(name)){warn('빈 참가자 칸입니다.');return}
+ if(!confirm(`${name} 참가자를 삭제할까요? 해당 점수도 삭제되고 나머지 참가자는 앞으로 이동합니다.`))return;
+ try{
+  if(remote){
+   const result=await QueueMutation(current=>removeParticipantFromData(current,index,name),true);
+   if(!result.committed){warn('다른 사람이 참가자 정보를 변경했습니다. 다시 확인해주세요.');return}
+  }else{const next=removeParticipantFromData(structuredClone(state),index,name);if(!next)return;state=next;localStorage.setItem(KEY,JSON.stringify(state));render()}
+  undoStack.length=0;updateUndoButton();warn(name+' 참가자를 삭제했습니다.');
+ }catch(err){warn('참가자 삭제 실패: '+err.message)}
+}
+async function saveScoreForParticipant(index,id,value,expectedName){
+ if(!canEditScore(index)){warn('편집 권한이 없습니다. 다시 입장해 주세요.');return}
+ if(!remote){save('scores/'+index+':'+id,value);return}
+ try{
+  await QueueMutation((current,session)=>{
+   if(!CanMutateScore(current,session,index,expectedName)||validateScore(id,value))return;
+   current.scores=current.scores||{};
+   if(value==='')delete current.scores[index+':'+id];else current.scores[index+':'+id]=value;
+   return current;
+  });
+ }catch(err){warn('점수 저장 실패: '+err.message)}
+}
+async function resetScores(){
+ if(role!=='admin')return;
+ if(!confirm('새 게임을 시작할까요? 모든 점수와 참가자 배정을 초기화합니다. 로컬룰 이름은 유지됩니다. 다른 접속자는 다시 입장해야 합니다.'))return;
+ try{
+  await QueueMutation((current,session)=>{
+   current.scores={};current.botScores={};current.players=current.players.map((_,i)=>'플레이어 '+(i+1));
+   current.activeSessions={[session.token]:current.activeSessions[session.token]};return current;
+  },true);
+  undoStack.length=0;updateUndoButton();warn('새 게임을 시작했습니다.');
+ }catch(err){warn('초기화 실패: '+err.message)}
+}
+async function ResetSessions(){
+ if(role!=='admin')return;
+ if(!confirm('내 접속을 제외한 모든 접속을 해제할까요? 이름과 점수는 보존됩니다. 다른 사람은 다시 입장해야 합니다.'))return;
+ try{
+  await QueueMutation((current,session)=>{
+   current.activeSessions={[session.token]:current.activeSessions[session.token]};return current;
+  },true);
+  undoStack.length=0;updateUndoButton();warn('점수를 보존하고 다른 접속을 모두 해제했습니다.');
+ }catch(err){warn('접속 초기화 실패: '+err.message)}
+}
+document.getElementById('resetSessions').onclick=ResetSessions;
+
+function syncUI(){const inputs=document.querySelectorAll('#board input');for(const t of inputs){let v=t.dataset.score!==undefined?(state.scores[t.dataset.p+':'+t.dataset.score]??''):t.dataset.player!==undefined?state.players[+t.dataset.player]:(state.rules[+t.dataset.rule]??'');if(t!==document.activeElement&&t.value!==String(v))t.value=v}refreshTotals()}
+function switchState(next){next.botEnabled=next.botEnabled!==false;if(!Array.isArray(next.rules))next.rules=[];const previousNames=state?.players?.join('\u0000');const countChanged=!state||state.players.length!==next.players.length||state.rules.length!==next.rules.length||state.botEnabled!==next.botEnabled;state=next;if(activeSession&&!HasSession(state)){activeSession=null;ShowLogin();if(!exiting)warn('관리자가 접속을 해제했습니다. 다시 입장해 주세요.');return}if(previousNames!==state.players.join('\u0000')){undoStack.length=0;render()}state.botScores=state.botScores||{};state.botEnabled=state.botEnabled!==false;if(role==='player'||role==='admin'){mySlot=activeSession?.participating?state.players.findIndex(n=>NameKey(n)===NameKey(displayName)):-1;if(mySlot<0&&role==='player'){role='watch';warn('참가자 슬롯이 없어 관전 모드로 변경되었습니다.')}}if(countChanged)render();else{syncUI();renderBotCells()}applyPermissions()}
+function renderBotCells(){for(const [i,id] of [...upper.map((_,i)=>'u'+i),...lower.map((_,i)=>'l'+i),...state.rules.map((_,i)=>'r'+i)].entries()){const tr=document.querySelectorAll('#board tbody tr');const cell=document.querySelector(`[data-bot="${id}"]`);if(cell)cell.textContent=state.botScores?.[id]??''}}function sum(p,ids){return ids.reduce((a,id)=>a+num(p===-1?state.botScores?.[id]:state.scores[p+':'+id]),0)}function render(){const scoreCols=state.players.length+(state.botEnabled?1:0),cols=scoreCols+1,sep='<tr class="section"><td colspan="'+cols+'"></td></tr>';pinnedBoard.style.setProperty('--cols',scoreCols);let h='<thead><tr><th>항목</th>'+(state.botEnabled?'<th class="bot-head">🤖 봇</th>':'')+state.players.map((n,p)=>`<th><input class="name" data-player="${p}" aria-label="플레이어 이름" value="${esc(n)}" ${role==='admin'?'':'disabled'}></th>`).join('')+'</tr></thead><tbody>';function row(id,label,kind='normal'){h+=`<tr class="${kind}"><td>${label}</td>`;for(let p=(state.botEnabled?-1:0);p<state.players.length;p++){if(kind==='summary'||kind==='total'){let u=sum(p,upper.map((_,i)=>'u'+i));let bonus=u>=63?35:0;let value=id==='upper'?u:id==='bonus'?bonus:u+bonus+sum(p,lower.map((_,i)=>'l'+i))+sum(p,state.rules.map((_,i)=>'r'+i));h+=`<td data-result="${id}-${p}">${id==='upper'?value+'/63':id==='bonus'?'+'+value:value}</td>`}else{let v=p===-1?(state.botScores?.[id]??''):(state.scores[p+':'+id]??'');if(p===-1){h+=`<td class="bot-cell" data-bot="${id}">${esc(v)}</td>`;continue}h+=`<td><input class="score" inputmode="numeric" type="text" pattern="[0-9]*" data-score="${id}" data-p="${p}" aria-label="${esc(typeof label==='string'?label:'점수')} 점수" value="${esc(v)}" ${role==='admin'||(role==='player'&&p===mySlot)?'':'disabled'}></td>`}}h+='</tr>'}upper.forEach((x,i)=>row('u'+i,x));row('upper','상단 합계','summary');row('bonus','보너스 +35','summary');h+=sep;lower.forEach((x,i)=>row('l'+i,x));if(state.rules.length){h+=sep;state.rules.forEach((r,i)=>row('r'+i,`<input class="rule-name" data-rule="${i}" placeholder="로컬룰 ${i+1}" aria-label="로컬룰 ${i+1} 이름" value="${esc(r)}" ${role==='admin'?'':'disabled'}>`))}h+=sep;row('total','총점','total');pinnedBoard.innerHTML=h+'</tbody>';InvalidatePinnedHeader();applyPermissions();document.getElementById('playerCount').textContent=state.players.length+'명';document.getElementById('ruleCount').textContent=state.rules.length+'개';document.getElementById('minusPlayer').disabled=state.players.length<=2;document.getElementById('plusPlayer').disabled=state.players.length>=5;document.getElementById('minusRule').disabled=state.rules.length===0;document.getElementById('plusRule').disabled=state.rules.length>=5;applyPermissions()}
+function canEditScore(p){return HasSession(state)&&(role==='admin'||(role==='player'&&p===mySlot))}
+function applyPermissions(){
+ const admin=role==='admin'&&HasSession(state);document.getElementById('toggleBot').textContent=state.botEnabled?'🤖 봇 끄기':'🤖 봇 켜기';document.getElementById('toggleBot').disabled=!admin;document.getElementById('rerollBot').hidden=!state.botEnabled;document.getElementById('spinRuleRoulette').hidden=state.rules.length===0;document.getElementById('managePlayers').hidden=!admin;document.getElementById('resetSessions').hidden=!admin;document.getElementById('roleTag').textContent=role==='admin'?(mySlot>=0?'관리자 · 게임 참가':'관리자 · 관리 전용') :role==='player'?`${displayName} · 참가자`:role==='watch'?`${displayName||'손님'} · 관전`:'입장 대기';
+ for(const id of ['reset','rerollBot','resetSessions'])document.getElementById(id).disabled=!admin;for(const [kind,ids] of [['players',['minusPlayer','plusPlayer']],['rules',['minusRule','plusRule']]]){document.getElementById(ids[0]).disabled=!admin||(kind==='players'?state[kind].length<=2:state[kind].length===0);document.getElementById(ids[1]).disabled=!admin||state[kind].length>=5;}
+ document.querySelectorAll('[data-score]').forEach(t=>t.disabled=!canEditScore(Number(t.dataset.p)));
+ document.querySelectorAll('[data-player],[data-rule]').forEach(t=>t.disabled=!admin);
+ updateUndoButton();
+}
+let activeSession=null,connectionVersion=0,serverConnected=false,exiting=false;
+function NameKey(name){return String(name||'').trim().normalize('NFC').toLowerCase()}
+async function ReleaseSession(session=activeSession){
+ if(!session)return;
+ await firebase.set(session.target,null);
+ await session.disconnect.cancel();
+ if(activeSession===session)activeSession=null;
+}
+async function joinWithName(name,participating=true,recover=false){
+ if(!remoteReady||!serverConnected)throw Error('서버 연결을 기다려 주세요.');
+ if((!participating||recover)&&NameKey(name)!==ADMIN_NAME)throw Error('관리자 이름을 입력해 주세요.');
+ if(isEmptySlot(name))throw Error('플레이어 1~5는 빈 칸 표시용 이름입니다. 다른 이름을 입력해 주세요.');
+ const version=connectionVersion,key=NameKey(name),token=crypto.randomUUID();
+ const target=firebase.ref(db,'rooms/'+remote+'/data');
+ const sessionTarget=firebase.ref(db,'rooms/'+remote+'/data/activeSessions/'+token);
+ const session={token,nameKey:key,role:key===ADMIN_NAME?'admin':'player',participating,version,target:sessionTarget,disconnect:firebase.onDisconnect(sessionTarget)};
+ let assigned=-1,reason='빈 참가자 칸이 없습니다. 관리자에게 인원 추가를 요청하세요.';
+ try{
+  // 서버에 연결 종료 정리를 먼저 예약한 뒤 이름과 참가 슬롯을 함께 확보한다.
+  await session.disconnect.remove();
+  const result=await firebase.runTransaction(target,current=>{
+   assigned=-1;
+   if(version!==connectionVersion||!serverConnected)return;
+   if(!current||!Array.isArray(current.players))return;
+   if(!recover&&Object.values(current.activeSessions||{}).some(entry=>entry.nameKey===key)){
+    reason='이미 사용중인 이름입니다.';return;
+   }
+   let index=-1;
+   if(participating){index=current.players.findIndex(n=>NameKey(n)===key);if(index<0)index=current.players.findIndex(n=>isEmptySlot(n));if(index<0)return;current.players[index]=name;}
+   current.activeSessions=recover?{}:(current.activeSessions||{});
+   current.activeSessions[token]={nameKey:key,role:session.role};
+   assigned=index;return current;
+  },{applyLocally:false});
+  if(!result.committed)throw Error(version!==connectionVersion?'연결이 끊어졌습니다. 다시 참가해 주세요.':reason);
+  if(version!==connectionVersion||!serverConnected)throw Error('연결이 끊어졌습니다. 다시 참가해 주세요.');
+  activeSession=session;mySlot=assigned;
+  if(!HasSession(state,session)){activeSession=null;throw Error('접속 정보가 변경되었습니다. 다시 입장해 주세요.');}
+ }catch(err){
+  // 자기 연결의 고유 경로만 제거하므로 다른 참가자의 이름 잠금을 건드리지 않는다.
+  try{await ReleaseSession(session)}catch{}
+  throw err;
+ }
+}
+async function enterAs(mode){
+ const name=mode==='watch'?'손님':document.getElementById('loginName').value.trim();
+ if(!name){warn('이름을 입력해 주세요.');return}
+ if((mode==='manage'||mode==='recover')&&NameKey(name)!==ADMIN_NAME){warn('관리자 이름을 입력해 주세요.');return}
+ if(mode==='recover'&&!confirm('모든 기존 접속을 해제하고 관리자로 접속할까요? 이름·점수·로컬룰은 보존됩니다. 다른 사람은 다시 입장해야 합니다.'))return;
+ const buttons=['joinGame','watchGame','adminAccess','recoverAccess'].map(id=>document.getElementById(id));buttons.forEach(b=>b.disabled=true);
+ try{
+  if(!remoteReady)throw Error('Firebase 연결을 기다려 주세요.');
+  displayName=name;
+  if(mode==='watch'){role='watch';mySlot=-1}
+  else{await joinWithName(name,mode==='join',mode==='recover');if(!HasSession(state))throw Error('접속이 해제되었습니다. 다시 입장해 주세요.');role=NameKey(name)===ADMIN_NAME?'admin':'player'}
+  undoStack.length=0;
+  sessionStorage.setItem('yacht-session',JSON.stringify({name,mode}));
+  document.getElementById('loginOverlay').hidden=true;render();warn(role==='admin'?(mySlot>=0?'관리자 참가 완료 · 모든 칸 편집 가능':'관리자 접속 완료 · 참가 칸 없이 관리 가능'):role==='watch'?'관전 모드로 접속했습니다.':`${name} 참가 완료`);
+ }catch(e){try{await ReleaseSession()}catch{}role='none';mySlot=-1;warn(e.message)}finally{buttons.forEach(b=>b.disabled=false)}
+}
+document.getElementById('joinGame').onclick=()=>enterAs('join');
+document.getElementById('watchGame').onclick=()=>enterAs('watch');
+document.getElementById('adminAccess').onclick=()=>enterAs('manage');
+document.getElementById('recoverAccess').onclick=()=>enterAs('recover');
+document.getElementById('managePlayers').onclick=()=>{if(role!=='admin')return;const names=state.players.map((n,i)=>`${i+1}. ${n}`).join('\n');const answer=prompt('삭제할 참가자 번호를 입력하세요.\n'+names);if(answer===null)return;const n=Number(answer);if(!Number.isInteger(n)||n<1||n>state.players.length){warn('올바른 참가자 번호를 입력해주세요.');return}removeParticipant(n-1)};
+function ShowLogin(){role='none';mySlot=-1;undoStack.length=0;sessionStorage.removeItem('yacht-session');document.getElementById('leaveOverlay').hidden=true;document.getElementById('loginOverlay').hidden=false;render()}
+async function exitToLogin(){
+ if(exiting)return;exiting=true;
+ const buttons=['leaveKeep','leaveDelete','leaveCancel'].map(id=>document.getElementById(id));
+ buttons.forEach(button=>button.disabled=true);
+ try{await remoteQueue;await ReleaseSession();ShowLogin()}
+ catch(err){warn('나가기 실패: '+err.message+' 다시 시도해 주세요.')}
+ finally{exiting=false;buttons.forEach(button=>button.disabled=false)}
+}
+document.getElementById('leaveGame').onclick=()=>{document.getElementById('leaveOverlay').hidden=false};
+document.getElementById('leaveCancel').onclick=()=>{document.getElementById('leaveOverlay').hidden=true};
+document.getElementById('leaveKeep').onclick=exitToLogin;
+document.getElementById('leaveDelete').onclick=async()=>{
+ const button=document.getElementById('leaveDelete');button.disabled=true;
+ try{
+  const name=displayName;
+  // 관전 중에는 참가 기록을 삭제하지 않는다. 관리자 관전은 기존 참가 기록을 임의로 삭제하지 않는다.
+  if(mySlot<0||!['player','admin'].includes(role)){warn('현재 게임 참가 상태가 아니어서 삭제할 기록이 없습니다.');await exitToLogin();return}
+  if(!confirm(name+'의 참가 기록과 점수를 완전히 삭제할까요?'))return;
+  const index=mySlot;
+  if(remote){
+   if(!remoteReady)throw Error('Firebase 연결을 기다려 주세요.');
+   const result=await QueueMutation((current,session)=>CanMutateScore(current,session,index,name)?removeParticipantFromData(current,index,name):undefined);
+   if(!result.committed)throw Error('참가자 정보가 변경되었습니다. 새로고침 후 다시 시도해주세요.');
+  }else{
+   const next=removeParticipantFromData(structuredClone(state),index,name);
+   if(!next)throw Error('삭제할 참가자 정보를 찾지 못했습니다.');
+   state=next;localStorage.setItem(KEY,JSON.stringify(state));
+  }
+  undoStack.length=0;await exitToLogin();warn('참가 기록과 점수를 삭제했습니다.');
+ }catch(err){warn('기록 삭제 실패: '+err.message)}finally{button.disabled=false}
+};
+function refreshTotals(){for(let p=-1;p<state.players.length;p++){let u=sum(p,upper.map((_,i)=>'u'+i)),bonus=u>=63?35:0,total=u+bonus+sum(p,lower.map((_,i)=>'l'+i))+sum(p,state.rules.map((_,i)=>'r'+i));for(let [k,v] of [['upper',u+'/63'],['bonus','+'+bonus],['total',total]]){const cell=document.querySelector(`[data-result="${k}-${p}"]`);if(cell)cell.textContent=v}}}// Bot: generate a complete 12-turn game. Each turn rolls 5 dice, with at most 2 rerolls.
+const botIds=[...Array.from({length:6},(_,i)=>'u'+i),...Array.from({length:6},(_,i)=>'l'+i)];
+const roll=()=>1+Math.floor(Math.random()*6);
+function scoreHand(d,id){const count=Array.from({length:7},(_,n)=>d.filter(x=>x===n).length);const total=d.reduce((a,b)=>a+b,0);if(id[0]==='u')return count[Number(id[1])+1]*(Number(id[1])+1);switch(id){case'l0':return total;case'l1':return Math.max(...count)>=4?total:0;case'l2':return count.some(c=>c===5)||(count.includes(3)&&count.includes(2))?total:0;case'l3':return [1,2,3].some(n=>[n,n+1,n+2,n+3].every(v=>count[v]))?15:0;case'l4':return [1,2].some(n=>[n,n+1,n+2,n+3,n+4].every(v=>count[v]))?30:0;case'l5':return count.some(c=>c===5)?50:0;}return 0}
+// Bot uses one shared set of five dice per turn, up to two rerolls, and one category per turn.
+// Heuristics mimic a casual human: favor promising hands, preserve upper bonus opportunities,
+// and sacrifice a category when the roll is poor. No score-range rejection sampling.
+function botGame(){
+ const scores={},open=new Set(botIds);
+ for(let turn=0;turn<12;turn++){
+  let dice=Array.from({length:5},roll);
+  for(let attempt=0;attempt<2;attempt++){
+   const counts=Array.from({length:7},(_,v)=>dice.filter(x=>x===v).length);
+   const plans=[];
+   for(const id of open){
+    let keep=Array(5).fill(false),appeal=0;
+    if(id[0]==='u'){
+     const face=Number(id[1])+1;
+     keep=dice.map(v=>v===face);
+     appeal=counts[face]*face+counts[face]*2.4+(face>=4?1.5:0);
+    }else if(id==='l0'){
+     keep=dice.map(v=>v>=4);
+     appeal=dice.reduce((a,v)=>a+v,0)*.42+1;
+    }else if(id==='l1'||id==='l5'){
+     const face=Array.from({length:6},(_,i)=>i+1).sort((a,b)=>counts[b]-counts[a]||b-a)[0];
+     keep=dice.map(v=>v===face);
+     appeal=counts[face]*4.6+(id==='l5'?(counts[face]>=4?4:-25):0);
+    }else if(id==='l2'){
+     const sorted=Array.from({length:6},(_,i)=>i+1).sort((a,b)=>counts[b]-counts[a]||b-a);
+     const faces=sorted.slice(0,2);
+     const caps={ [faces[0]]:3,[faces[1]]:2};
+     keep=dice.map(v=>{if((caps[v]||0)>0){caps[v]--;return true}return false});
+     appeal=(Math.min(3,counts[faces[0]])+Math.min(2,counts[faces[1]]))*3.3;
+    }else if(id==='l3'||id==='l4'){
+     const ranges=id==='l4'?[[1,2,3,4,5],[2,3,4,5,6]]:[[1,2,3,4],[2,3,4,5],[3,4,5,6]];
+     ranges.sort((a,b)=>b.filter(v=>counts[v]).length-a.filter(v=>counts[v]).length);
+     const seen=new Set();keep=dice.map(v=>{if(ranges[0].includes(v)&&!seen.has(v)){seen.add(v);return true}return false});
+     appeal=seen.size*3.8+(id==='l4'?-1:0);
+    }
+    // Plan variability: the bot isn't a perfect solver, but doesn't pursue random categories.
+    plans.push({id,keep,appeal:appeal+(Math.random()-.5)*5});
+   }
+   plans.sort((a,b)=>b.appeal-a.appeal);
+   let chosen=plans[0];
+   // Keep a good completed hand rather than risk it on another reroll.
+   const bestNow=Math.max(...[...open].map(id=>scoreHand(dice,id)));
+   if(bestNow>=30&&Math.random()<.90)break;
+   dice=dice.map((v,i)=>chosen.keep[i]?v:roll());
+  }
+  const top=Array.from({length:6},(_,i)=>scores['u'+i]||0).reduce((a,b)=>a+b,0);
+  const upperLeft=[...open].filter(id=>id[0]==='u').length;
+  const options=[...open].map(id=>{
+   const pts=scoreHand(dice,id);
+   // A completed high-value category should be kept, but open categories have opportunity cost.
+   const baseline=id==='l5'?0:id==='l4'?3:id==='l3'?5:id==='l2'?9:id==='l1'?12:id==='l0'?19:(Number(id[1])+1)*2.3;
+   let utility=pts-baseline;
+   if(id[0]==='u'){
+    const face=Number(id[1])+1;
+    utility+=(pts>=3*face?7:0)+(top>=40&&upperLeft<=3?3:0);
+   }
+   if(id==='l5'&&pts===50)utility+=18;
+   if(id==='l4'&&pts===30)utility+=7;
+   if(id==='l3'&&pts===15)utility+=4;
+   // Low rolls should usually be sacrificed into the least valuable open category.
+   utility+=(Math.random()-.5)*3.5;
+   return {id,pts,utility};
+  });
+  options.sort((a,b)=>b.utility-a.utility);
+  const chosen=options[0];scores[chosen.id]=chosen.pts;open.delete(chosen.id);
+ }
+ return scores;
+}
+function botTotal(s){const top=Array.from({length:6},(_,i)=>Number(s['u'+i]||0)).reduce((a,b)=>a+b,0);return top+(top>=63?35:0)+Array.from({length:6},(_,i)=>Number(s['l'+i]||0)).reduce((a,b)=>a+b,0)}
+function makeBotScores(){return botGame()}
+async function rerollBot(){if(role!=='admin'){warn('관리자만 봇을 리롤할 수 있습니다.');return}const button=document.getElementById('rerollBot');button.disabled=true;try{if(remote&&!remoteReady)throw Error('Firebase 연결 후 시도해주세요.');const scores=makeBotScores();if(remote){await QueueMutation(current=>{current.botScores=scores;return current},true)}else{state.botScores=scores;localStorage.setItem(KEY,JSON.stringify(state));render()}warn('봇 점수가 새로 생성되었습니다. 총 '+botTotal(scores)+'점')}catch(err){warn('봇 리롤 실패: '+err.message)}finally{applyPermissions()}}
+document.getElementById('rerollBot').onclick=rerollBot;document.getElementById('toggleBot').onclick=async()=>{if(role!=='admin')return;const enabled=!state.botEnabled;try{if(remote){await QueueMutation(current=>{current.botEnabled=enabled;return current},true)}else{state.botEnabled=enabled;localStorage.setItem(KEY,JSON.stringify(state));render()}}catch(error){warn('봇 표시 변경 실패: '+error.message)}};
+document.getElementById('board').addEventListener('change',e=>{const t=e.target;if(t.dataset.score===undefined)return;if(!canEditScore(Number(t.dataset.p))){warn('자신의 점수만 수정할 수 있습니다.');syncUI();return}if(t.value!==''&&/^0[0-9]+$/.test(t.value))t.value=String(Number(t.value));const id=t.dataset.score,old=state.scores[t.dataset.p+':'+id]??'',msg=validateScore(id,t.value);if(msg){t.value=old;t.classList.remove('invalid');warn(msg);refreshTotals()}else{t.classList.remove('invalid');state.scores[t.dataset.p+':'+id]=t.value;if(String(old)!==String(t.value)){undoStack.push({p:t.dataset.p,id,old:String(old),next:String(t.value)});if(undoStack.length>30)undoStack.shift();updateUndoButton()}refreshTotals();saveScoreForParticipant(Number(t.dataset.p),id,t.value,state.players[Number(t.dataset.p)])}});document.getElementById('board').addEventListener('input',e=>{let t=e.target;if(t.dataset.score!==undefined){if(!canEditScore(Number(t.dataset.p))){syncUI();return}const msg=validateScore(t.dataset.score,t.value);t.classList.toggle('invalid',!!msg);return}else if(t.dataset.player!==undefined&&role==='admin'){const index=Number(t.dataset.player),previous=state.players[index],key=NameKey(t.value);if(t.value!==previous&&(Object.values(state.activeSessions||{}).some(entry=>entry.nameKey===NameKey(previous)||entry.nameKey===key)||state.players.some((name,i)=>i!==index&&!isEmptySlot(name)&&NameKey(name)===key))){t.value=previous;warn('접속 중인 참가자의 이름은 변경할 수 없으며, 같은 이름을 중복 등록할 수 없습니다.');return}state.players[index]=t.value;}else if(t.dataset.rule!==undefined&&role==='admin')state.rules[+t.dataset.rule]=t.value;if(t.dataset.player!==undefined&&role==='admin')save('players/'+t.dataset.player,t.value);else if(t.dataset.rule!==undefined&&role==='admin')save('rules/'+t.dataset.rule,t.value)});document.getElementById('plusPlayer').onclick=()=>mutateStructure('players',1);document.getElementById('minusPlayer').onclick=()=>mutateStructure('players',-1);document.getElementById('plusRule').onclick=()=>mutateStructure('rules',1);document.getElementById('minusRule').onclick=()=>mutateStructure('rules',-1);document.getElementById('undo').onclick=async()=>{if(role==='watch'||role==='none')return;if(!undoStack.length)return;const item=undoStack[undoStack.length-1],key=item.p+':'+item.id;if(!canEditScore(Number(item.p))){undoStack.length=0;updateUndoButton();return}const button=document.getElementById('undo');button.disabled=true;try{if(remote){const expectedName=state.players[Number(item.p)];const result=await QueueMutation((current,session)=>{if(!CanMutateScore(current,session,Number(item.p),expectedName)||String(current.scores?.[key]??'')!==item.next)return;current.scores=current.scores||{};if(item.old==='')delete current.scores[key];else current.scores[key]=item.old;return current});if(!result.committed){warn('다른 사람이 이 점수를 수정했으므로 실행 취소하지 않았습니다.');undoStack.pop();return}}else{if(String(state.scores[key]??'')!==item.next){warn('점수가 변경되어 실행 취소할 수 없습니다.');undoStack.pop();return}state.scores[key]=item.old;save()}undoStack.pop();if(!remote){syncUI()}warn('마지막 점수 변경을 취소했습니다.')}catch(err){warn('실행 취소 실패: '+err.message)}finally{updateUndoButton()}};document.getElementById('reset').onclick=resetScores;render();
+const $=id=>document.getElementById(id);
+function roomMessage(message){$('roomStatus').textContent=message}
+async function enterSharedBoard(){
+ if(!db){roomMessage('Firebase 설정이 필요합니다. README.md를 확인하세요.');return}
+ const code='MAIN';
+ try{
+  roomMessage('공용 점수판 연결 중…');
+  await firebase.signInAnonymously(auth);
+  const r=firebase.ref(db,'rooms/'+code+'/data');
+  await firebase.runTransaction(r,current=>current===null?{players:['플레이어 1','플레이어 2'],rules:['','','','',''],scores:{}}:undefined,{applyLocally:false});
+  if(remoteUnsub)remoteUnsub();
+  remote=code;remoteReady=serverConnected;
+  remoteUnsub=firebase.onValue(r,snapshot=>{
+   const data=snapshot.val();
+   if(data&&data.rules==null)data.rules=[];
+   if(!data||!Array.isArray(data.players)||!Array.isArray(data.rules)){roomMessage('데이터 오류 · 다시 연결을 눌러주세요');return}
+   data.scores=data.scores||{};remoteReady=serverConnected;switchState(data);
+   $('status').textContent='실시간 동기화됨';roomMessage('● 연결됨 · 모든 접속자와 공유 중');
+  },err=>{remoteReady=false;roomMessage('동기화 오류: '+err.message)});
+ }catch(err){remoteReady=false;roomMessage('연결 실패: '+err.message)}
+}
+$('retryConnect').onclick=()=>enterSharedBoard();
+async function init(){const cfg=window.YACHT_FIREBASE_CONFIG;if(!cfg||!cfg.apiKey||!cfg.databaseURL||cfg.apiKey==='YOUR_API_KEY'){roomMessage('Firebase 설정이 필요합니다 (README 참조)');return}try{const [app,authMod,dbMod]=await Promise.all([import('https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js'),import('https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js'),import('https://www.gstatic.com/firebasejs/11.10.0/firebase-database.js')]);const appInstance=app.initializeApp(cfg);db=dbMod.getDatabase(appInstance);auth=authMod.getAuth(appInstance);firebase={ref:dbMod.ref,get:dbMod.get,set:dbMod.set,update:dbMod.update,onValue:dbMod.onValue,runTransaction:dbMod.runTransaction,signInAnonymously:authMod.signInAnonymously,onDisconnect:dbMod.onDisconnect};
+firebase.onValue(firebase.ref(db,'.info/connected'),snapshot=>{
+ serverConnected=snapshot.val()===true;
+ remoteReady=serverConnected&&remote!==null;
+ if(!serverConnected){
+  connectionVersion++;
+  activeSession=null;
+  if(role==='player'||role==='admin'){ShowLogin();warn('연결이 끊어져 참가가 해제되었습니다. 다시 참가해 주세요.');}
+  roomMessage('연결이 끊어졌습니다. 재연결을 기다려 주세요.');
+ }
+});
+await enterSharedBoard();const saved=sessionStorage.getItem('yacht-session');if(saved){try{const info=JSON.parse(saved);document.getElementById('loginName').value=info.name||''}catch{}}}catch(err){roomMessage('Firebase 연결 오류: '+err.message)}}init();
+</script>
+</body>
+</html>
