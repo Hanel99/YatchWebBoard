@@ -2,12 +2,13 @@ import { makeBotScores, botTotal } from './bot.js';
 import { initRuleRoulette } from './roulette.js';
 import { isEmptySlot, refreshTotals, renderBoard, renderBotCells, syncUI, validateScore } from './scoreboard.js';
 
-const KEY='yacht-score-v1';let role='none',displayName='',mySlot=-1;const ADMIN_NAME='hanel99';let state;try{state=JSON.parse(localStorage.getItem(KEY))}catch{}if(!state||!Array.isArray(state.players))state={players:['플레이어 1','플레이어 2'],rules:['','','','',''],scores:{}};state.players=state.players.slice(0,5);while(state.players.length<2)state.players.push('플레이어 '+(state.players.length+1));state.rules=(state.rules||[]).slice(0,5);state.botEnabled=state.botEnabled!==false;state.scores=state.scores||{};
+const KEY='yacht-score-v1';let role='none',displayName='',mySlot=-1;let state;try{state=JSON.parse(localStorage.getItem(KEY))}catch{}if(!state||!Array.isArray(state.players))state={players:['플레이어 1','플레이어 2'],rules:['','','','',''],scores:{}};state.players=state.players.slice(0,5);while(state.players.length<2)state.players.push('플레이어 '+(state.players.length+1));state.rules=(state.rules||[]).slice(0,5);state.botEnabled=state.botEnabled!==false;state.scores=state.scores||{};
 const undoStack=[];function updateUndoButton(){document.getElementById("undo").disabled=!undoStack.length||role==='watch'||role==='none'}let toastTimer;function warn(msg){const el=document.getElementById('toast');el.textContent=msg;el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),3300)}
 state.botScores=state.botScores||{};let remote=null, remoteReady=false, remoteUnsub=null, db=null, auth=null, firebase=null, remoteQueue=Promise.resolve();
 function HasSession(current,session=activeSession,admin=false){
  if(!session||!serverConnected||!remoteReady||session.version!==connectionVersion||activeSession!==session)return false;
  const entry=current?.activeSessions?.[session.token];
+ if(session.role==='admin'&&(!auth?.currentUser||entry?.uid!==auth.currentUser.uid))return false;
  return entry?.nameKey===session.nameKey&&entry.role===session.role&&(!admin||entry.role==='admin');
 }
 function CanMutateScore(current,session,index,expectedName){
@@ -127,7 +128,7 @@ function render(){
  applyPermissions();
 }
 
-function switchState(next){next.botEnabled=next.botEnabled!==false;if(!Array.isArray(next.rules))next.rules=[];const previousNames=state?.players?.join('\u0000');const countChanged=!state||state.players.length!==next.players.length||state.rules.length!==next.rules.length||state.botEnabled!==next.botEnabled;state=next;if(activeSession&&!HasSession(state)){activeSession=null;ShowLogin();if(!exiting)warn('관리자가 접속을 해제했습니다. 다시 입장해 주세요.');return}if(previousNames!==state.players.join('\u0000')){undoStack.length=0;render()}state.botScores=state.botScores||{};state.botEnabled=state.botEnabled!==false;if(role==='player'||role==='admin'){mySlot=activeSession?.participating?state.players.findIndex(n=>NameKey(n)===NameKey(displayName)):-1;if(mySlot<0&&role==='player'){role='watch';warn('참가자 슬롯이 없어 관전 모드로 변경되었습니다.')}}if(countChanged)render();else{syncUI(state);renderBotCells(state)}applyPermissions()}
+function switchState(next){next.botEnabled=next.botEnabled!==false;if(!Array.isArray(next.rules))next.rules=[];const previousNames=state?.players?.join('\u0000');const countChanged=!state||state.players.length!==next.players.length||state.rules.length!==next.rules.length||state.botEnabled!==next.botEnabled;state=next;if(activeSession&&!HasSession(state)){revokeSession('관리자가 접속을 해제했습니다. 다시 입장해 주세요.');return}if(previousNames!==state.players.join('\u0000')){undoStack.length=0;render()}state.botScores=state.botScores||{};state.botEnabled=state.botEnabled!==false;if(role==='player'||role==='admin'){mySlot=activeSession?.participating?state.players.findIndex(n=>NameKey(n)===NameKey(displayName)):-1;if(mySlot<0&&role==='player'){role='watch';warn('참가자 슬롯이 없어 관전 모드로 변경되었습니다.')}}if(countChanged)render();else{syncUI(state);renderBotCells(state)}applyPermissions()}
 function canEditScore(p){return HasSession(state)&&(role==='admin'||(role==='player'&&p===mySlot))}
 function applyPermissions(){
  const admin=role==='admin'&&HasSession(state);document.getElementById('toggleBot').textContent=state.botEnabled?'🤖 봇 끄기':'🤖 봇 켜기';document.getElementById('toggleBot').disabled=!admin;document.getElementById('rerollBot').hidden=!state.botEnabled;document.getElementById('spinRuleRoulette').hidden=state.rules.length===0;document.getElementById('managePlayers').hidden=!admin;document.getElementById('resetSessions').hidden=!admin;document.getElementById('roleTag').textContent=role==='admin'?(mySlot>=0?'관리자 · 게임 참가':'관리자 · 관리 전용') :role==='player'?`${displayName} · 참가자`:role==='watch'?`${displayName||'손님'} · 관전`:'입장 대기';
@@ -138,31 +139,71 @@ function applyPermissions(){
 }
 let activeSession=null,connectionVersion=0,serverConnected=false,exiting=false;
 function NameKey(name){return String(name||'').trim().normalize('NFC').toLowerCase()}
+async function releaseAdminProof(session){
+ const proof=session?.adminProof;
+ if(!proof)return;
+ proof.stopWatching?.();
+ await firebase.set(proof.target,null);
+ await proof.disconnect.cancel();
+}
 async function ReleaseSession(session=activeSession){
  if(!session)return;
  await firebase.set(session.target,null);
- await session.disconnect.cancel();
  if(activeSession===session)activeSession=null;
+ try{await session.disconnect.cancel()}
+ finally{await releaseAdminProof(session)}
 }
-async function joinWithName(name,participating=true,recover=false){
+function revokeSession(message){
+ const session=activeSession;
+ activeSession=null;
+ if(!exiting)ReleaseSession(session).catch(()=>{});
+ ShowLogin();
+ if(message&&!exiting)warn(message);
+}
+async function joinWithName(name,{participating=true,recover=false,pin}={}){
  if(!remoteReady||!serverConnected)throw Error('서버 연결을 기다려 주세요.');
- if((!participating||recover)&&NameKey(name)!==ADMIN_NAME)throw Error('관리자 이름을 입력해 주세요.');
  if(isEmptySlot(name))throw Error('플레이어 1~5는 빈 칸 표시용 이름입니다. 다른 이름을 입력해 주세요.');
- const version=connectionVersion,key=NameKey(name),token=crypto.randomUUID();
+ const admin=pin!==undefined;
+ if((!participating||recover)&&!admin)throw Error('관리자 비밀번호를 입력해 주세요.');
+ const version=connectionVersion,key=participating?NameKey(name):'',token=crypto.randomUUID();
  const target=firebase.ref(db,'rooms/'+remote+'/data');
  const sessionTarget=firebase.ref(db,'rooms/'+remote+'/data/activeSessions/'+token);
- const session={token,nameKey:key,role:key===ADMIN_NAME?'admin':'player',participating,version,target:sessionTarget,disconnect:firebase.onDisconnect(sessionTarget)};
+ const session={token,nameKey:key,role:admin?'admin':'player',participating,version,target:sessionTarget,disconnect:firebase.onDisconnect(sessionTarget)};
+ const uid=auth.currentUser?.uid;
+ let sessionReserved=false;
  let assigned=-1,reason='점수판 정보를 불러오지 못했습니다. 다시 연결한 뒤 참가해 주세요.';
  try{
+  if(admin){
+   if(!uid)throw Error('Firebase 인증을 기다려 주세요.');
+   const proofTarget=firebase.ref(db,'admins/'+uid+'/'+token);
+   session.adminProof={target:proofTarget,disconnect:firebase.onDisconnect(proofTarget)};
+   await session.adminProof.disconnect.remove();
+   try{await firebase.set(proofTarget,pin)}
+   catch(err){
+    if(String(err.code).toLowerCase()==='permission_denied')throw Error('관리자 비밀번호가 일치하지 않거나 Firebase 설정이 적용되지 않았습니다.');
+    throw err;
+   }
+   if(recover&&!confirm('모든 기존 접속을 해제하고 관리자로 접속할까요? 이름·점수·로컬룰은 보존됩니다. 다른 사람은 다시 입장해야 합니다.')){
+    await releaseAdminProof(session);
+    return false;
+   }
+  }
   // 서버에 연결 종료 정리를 먼저 예약한 뒤 이름과 참가 슬롯을 함께 확보한다.
   await session.disconnect.remove();
+  sessionReserved=true;
   const result=await firebase.runTransaction(target,current=>{
    assigned=-1;
    reason='점수판 정보를 불러오지 못했습니다. 다시 연결한 뒤 참가해 주세요.';
    if(version!==connectionVersion||!serverConnected)return;
    if(!current||!Array.isArray(current.players))return;
-   if(!recover&&Object.values(current.activeSessions||{}).some(entry=>entry.nameKey===key)){
-    reason='이미 사용중인 이름입니다.';return;
+   if(!recover){
+    const sessions=Object.values(current.activeSessions||{});
+    if(admin&&sessions.some(entry=>entry.role==='admin')){
+     reason='이미 관리자 접속이 있습니다. 필요하면 관리자 비상 복구를 이용하세요.';return;
+    }
+    if(participating&&sessions.some(entry=>entry.nameKey===key)){
+     reason='이미 사용중인 이름입니다.';return;
+    }
    }
    let index=-1;
    if(participating){
@@ -177,38 +218,58 @@ async function joinWithName(name,participating=true,recover=false){
     current.players[index]=name;
    }
    current.activeSessions=recover?{}:(current.activeSessions||{});
-   current.activeSessions[token]={nameKey:key,role:session.role};
+   current.activeSessions[token]=admin?{nameKey:key,role:session.role,uid}:{nameKey:key,role:session.role};
    assigned=index;return current;
   },{applyLocally:false});
   if(!result.committed)throw Error(version!==connectionVersion?'연결이 끊어졌습니다. 다시 참가해 주세요.':reason);
   if(version!==connectionVersion||!serverConnected)throw Error('연결이 끊어졌습니다. 다시 참가해 주세요.');
   activeSession=session;mySlot=assigned;
   if(!HasSession(state,session)){activeSession=null;throw Error('접속 정보가 변경되었습니다. 다시 입장해 주세요.');}
+  if(session.adminProof){
+   function onRevoked(){
+    if(activeSession!==session)return;
+    revokeSession('관리자 인증이 해제되었습니다. 다시 입장해 주세요.');
+   }
+   session.adminProof.stopWatching=firebase.onValue(session.adminProof.target,snapshot=>{
+    if(!snapshot.exists())onRevoked();
+   },onRevoked);
+  }
+  return true;
  }catch(err){
   // 자기 연결의 고유 경로만 제거하므로 다른 참가자의 이름 잠금을 건드리지 않는다.
-  try{await ReleaseSession(session)}catch{}
+  try{if(sessionReserved)await ReleaseSession(session);else await releaseAdminProof(session)}catch{}
   throw err;
  }
 }
 async function enterAs(mode){
- const name=mode==='watch'?'손님':document.getElementById('loginName').value.trim();
+ const enteredName=document.getElementById('loginName').value.trim();
+ const participating=mode==='join'||mode==='adminJoin';
+ const admin=mode==='manage'||mode==='adminJoin'||mode==='recover';
+ const name=participating?enteredName:admin?'관리자':'손님';
  if(!name){warn('이름을 입력해 주세요.');return}
- if((mode==='manage'||mode==='recover')&&NameKey(name)!==ADMIN_NAME){warn('관리자 이름을 입력해 주세요.');return}
- if(mode==='recover'&&!confirm('모든 기존 접속을 해제하고 관리자로 접속할까요? 이름·점수·로컬룰은 보존됩니다. 다른 사람은 다시 입장해야 합니다.'))return;
- const buttons=['joinGame','watchGame','adminAccess','recoverAccess'].map(id=>document.getElementById(id));buttons.forEach(b=>b.disabled=true);
+ const pinInput=document.getElementById('adminPin');
+ const pin=admin?pinInput.value:undefined;
+ if(admin&&!pin){warn('관리자 비밀번호를 입력해 주세요.');pinInput.focus();return}
+ const buttons=['joinGame','watchGame','adminAccess','adminJoin','recoverAccess'].map(id=>document.getElementById(id));buttons.forEach(b=>b.disabled=true);
  try{
   if(!remoteReady)throw Error(roomStatus==='empty'?'빈 방 초기화를 먼저 눌러 주세요.':'Firebase 연결을 기다려 주세요.');
-  displayName=name;
+  if(admin)pinInput.value='';
   if(mode==='watch'){role='watch';mySlot=-1}
-  else{await joinWithName(name,mode==='join',mode==='recover');if(!HasSession(state))throw Error('접속이 해제되었습니다. 다시 입장해 주세요.');role=NameKey(name)===ADMIN_NAME?'admin':'player'}
+  else{
+   if(!await joinWithName(name,{participating,recover:mode==='recover',pin}))return;
+   if(!HasSession(state))throw Error('접속이 해제되었습니다. 다시 입장해 주세요.');
+   role=admin?'admin':'player';
+  }
+  displayName=name;
   undoStack.length=0;
-  sessionStorage.setItem('yacht-session',JSON.stringify({name,mode}));
+  sessionStorage.setItem('yacht-session',JSON.stringify({name:enteredName,mode}));
   document.getElementById('loginOverlay').hidden=true;render();warn(role==='admin'?(mySlot>=0?'관리자 참가 완료 · 모든 칸 편집 가능':'관리자 접속 완료 · 참가 칸 없이 관리 가능'):role==='watch'?'관전 모드로 접속했습니다.':`${name} 참가 완료`);
  }catch(e){try{await ReleaseSession()}catch{}role='none';mySlot=-1;warn(e.message)}finally{buttons.forEach(b=>b.disabled=false)}
 }
 document.getElementById('joinGame').onclick=()=>enterAs('join');
 document.getElementById('watchGame').onclick=()=>enterAs('watch');
 document.getElementById('adminAccess').onclick=()=>enterAs('manage');
+document.getElementById('adminJoin').onclick=()=>enterAs('adminJoin');
 document.getElementById('recoverAccess').onclick=()=>enterAs('recover');
 document.getElementById('managePlayers').onclick=()=>{if(role!=='admin')return;const names=state.players.map((n,i)=>`${i+1}. ${n}`).join('\n');const answer=prompt('삭제할 참가자 번호를 입력하세요.\n'+names);if(answer===null)return;const n=Number(answer);if(!Number.isInteger(n)||n<1||n>state.players.length){warn('올바른 참가자 번호를 입력해주세요.');return}removeParticipant(n-1)};
 function ShowLogin(){role='none';mySlot=-1;undoStack.length=0;sessionStorage.removeItem('yacht-session');document.getElementById('leaveOverlay').hidden=true;document.getElementById('loginOverlay').hidden=false;render()}
@@ -299,7 +360,7 @@ async function enterSharedBoard(){
    if(data===null){
     roomStatus='empty';
     updateRoomAvailability();
-    if(role!=='none'){activeSession=null;ShowLogin();}
+    if(role!=='none')revokeSession();
     $('status').textContent='빈 점수판';
     roomMessage('점수판 데이터가 비어 있습니다.');
     return;
@@ -324,6 +385,7 @@ firebase.onValue(firebase.ref(db,'.info/connected'),snapshot=>{
  updateRoomAvailability();
  if(!serverConnected){
   connectionVersion++;
+  activeSession?.adminProof?.stopWatching?.();
   activeSession=null;
   if(role==='player'||role==='admin'){ShowLogin();warn('연결이 끊어져 참가가 해제되었습니다. 다시 참가해 주세요.');}
   roomMessage('연결이 끊어졌습니다. 재연결을 기다려 주세요.');
