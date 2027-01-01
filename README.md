@@ -8,6 +8,7 @@
 - GitHub 저장소의 Settings → Pages → Source에서 **GitHub Actions**를 선택합니다.
 - `site`의 변경 사항을 `main`에 푸시하면 GitHub Actions가 GitHub Pages에 배포합니다. 진행 상태는 저장소의 Actions 탭에서 확인합니다.
 - 이 사이트는 기존 Firebase 프로젝트의 `rooms/MAIN/data`를 사용합니다. `database.rules.json`은 Firebase 콘솔에서 별도로 관리합니다.
+- 공용 점수판 데이터가 비어 있으면 로그인 화면의 **빈 방 초기화**로 빈 참가자 칸 2개와 기본 로컬룰 칸 5개를 만듭니다. 초기화 값은 [site/yacht-init.json](site/yacht-init.json)에 있으며, 이미 저장된 데이터가 있으면 초기화를 건너뜁니다.
 
 ## 일반 이용
 - 게임 참가: 이름을 입력하고 누릅니다. 접속 중인 이름은 '이미 사용중인 이름입니다.'로 차단합니다. 영문 대소문자·앞뒤 공백·Unicode 정규형 차이는 동일하게 취급합니다.

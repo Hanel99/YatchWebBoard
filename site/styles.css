@@ -99,3 +99,5 @@ button{border:1px solid #cbd5e1;border-radius:10px;padding:10px 14px;background:
 #board thead input.name,#board thead input.name:disabled{font-weight:650}
 #board thead th[data-rank] input.name{height:calc(100% - 14px)!important;font-weight:900}
 .mobile-tip{display:none!important}
+.room-setup{margin:14px 0;padding:12px;border:1px solid #fbbf24;border-radius:10px;background:#fffbeb}
+.room-setup p{margin:0 0 8px;font-size:14px}

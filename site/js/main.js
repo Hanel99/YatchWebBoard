@@ -197,7 +197,7 @@ async function enterAs(mode){
  if(mode==='recover'&&!confirm('모든 기존 접속을 해제하고 관리자로 접속할까요? 이름·점수·로컬룰은 보존됩니다. 다른 사람은 다시 입장해야 합니다.'))return;
  const buttons=['joinGame','watchGame','adminAccess','recoverAccess'].map(id=>document.getElementById(id));buttons.forEach(b=>b.disabled=true);
  try{
-  if(!remoteReady)throw Error('Firebase 연결을 기다려 주세요.');
+  if(!remoteReady)throw Error(roomStatus==='empty'?'빈 방 초기화를 먼저 눌러 주세요.':'Firebase 연결을 기다려 주세요.');
   displayName=name;
   if(mode==='watch'){role='watch';mySlot=-1}
   else{await joinWithName(name,mode==='join',mode==='recover');if(!HasSession(state))throw Error('접속이 해제되었습니다. 다시 입장해 주세요.');role=NameKey(name)===ADMIN_NAME?'admin':'player'}
@@ -249,31 +249,79 @@ document.getElementById('board').addEventListener('change',e=>{const t=e.target;
 initRuleRoulette(()=>state.rules,warn);
 
 const $=id=>document.getElementById(id);
+const roomCode='MAIN';
+const roomPath='rooms/'+roomCode+'/data';
+let roomStatus='loading',initializingRoom=false;
+
 function roomMessage(message){$('roomStatus').textContent=message}
+
+function updateRoomAvailability(){
+ remoteReady=serverConnected&&roomStatus==='ready';
+ $('roomSetup').hidden=roomStatus!=='empty';
+ $('initializeRoom').disabled=!serverConnected||roomStatus!=='empty'||initializingRoom;
+}
+
+async function initializeEmptyRoom(){
+ if(!serverConnected||roomStatus!=='empty'||initializingRoom)return;
+ initializingRoom=true;
+ updateRoomAvailability();
+ try{
+  const response=await fetch(new URL('../yacht-init.json',import.meta.url));
+  if(!response.ok)throw Error('기본 데이터 파일을 불러오지 못했습니다.');
+  const template=await response.json();
+  const data=template.rooms?.[roomCode]?.data;
+  if(!Array.isArray(data?.players)||!Array.isArray(data.rules))throw Error('기본 데이터 형식이 올바르지 않습니다.');
+  if(!serverConnected)throw Error('연결이 끊어졌습니다. 다시 시도해 주세요.');
+  const result=await firebase.runTransaction(firebase.ref(db,roomPath),current=>current===null?data:undefined,{applyLocally:false});
+  warn(result.committed?'빈 점수판을 만들었습니다. 이제 게임에 참가할 수 있습니다.':'점수판 데이터가 이미 있습니다.');
+ }catch(err){
+  warn('빈 방 초기화 실패: '+err.message);
+ }finally{
+  initializingRoom=false;
+  updateRoomAvailability();
+ }
+}
+
 async function enterSharedBoard(){
  if(!db){roomMessage('Firebase 설정이 필요합니다. README.md를 확인하세요.');return}
- const code='MAIN';
+ const retryButton=$('retryConnect');
+ if(retryButton.disabled)return;
+ retryButton.disabled=true;
+ if(remoteUnsub)remoteUnsub();
+ roomStatus='loading';
+ updateRoomAvailability();
  try{
   roomMessage('공용 점수판 연결 중…');
   await firebase.signInAnonymously(auth);
-  const r=firebase.ref(db,'rooms/'+code+'/data');
-  await firebase.runTransaction(r,current=>current===null?{players:['플레이어 1','플레이어 2'],rules:['','','','',''],scores:{}}:undefined,{applyLocally:false});
-  if(remoteUnsub)remoteUnsub();
-  remote=code;remoteReady=serverConnected;
-  remoteUnsub=firebase.onValue(r,snapshot=>{
+  remote=roomCode;
+  remoteUnsub=firebase.onValue(firebase.ref(db,roomPath),snapshot=>{
    const data=snapshot.val();
-   if(data&&data.rules==null)data.rules=[];
-   if(!data||!Array.isArray(data.players)||!Array.isArray(data.rules)){roomMessage('데이터 오류 · 다시 연결을 눌러주세요');return}
-   data.scores=data.scores||{};remoteReady=serverConnected;switchState(data);
+   if(data===null){
+    roomStatus='empty';
+    updateRoomAvailability();
+    if(role!=='none'){activeSession=null;ShowLogin();}
+    $('status').textContent='빈 점수판';
+    roomMessage('점수판 데이터가 비어 있습니다.');
+    return;
+   }
+   if(!data||!Array.isArray(data.players)||(data.rules!=null&&!Array.isArray(data.rules))){
+    roomStatus='invalid';updateRoomAvailability();roomMessage('데이터 오류 · 다시 연결을 눌러주세요');return;
+   }
+   data.rules??=[];
+   roomStatus='ready';
+   updateRoomAvailability();
+   data.scores=data.scores||{};switchState(data);
    $('status').textContent='실시간 동기화됨';roomMessage('● 연결됨 · 모든 접속자와 공유 중');
-  },err=>{remoteReady=false;roomMessage('동기화 오류: '+err.message)});
- }catch(err){remoteReady=false;roomMessage('연결 실패: '+err.message)}
+  },err=>{roomStatus='error';updateRoomAvailability();roomMessage('동기화 오류: '+err.message)});
+ }catch(err){roomStatus='error';updateRoomAvailability();roomMessage('연결 실패: '+err.message)}
+ finally{retryButton.disabled=false;}
 }
+$('initializeRoom').onclick=initializeEmptyRoom;
 $('retryConnect').onclick=()=>enterSharedBoard();
 async function init(){const cfg=window.YACHT_FIREBASE_CONFIG;if(!cfg||!cfg.apiKey||!cfg.databaseURL||cfg.apiKey==='YOUR_API_KEY'){roomMessage('Firebase 설정이 필요합니다 (README 참조)');return}try{const [app,authMod,dbMod]=await Promise.all([import('https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js'),import('https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js'),import('https://www.gstatic.com/firebasejs/11.10.0/firebase-database.js')]);const appInstance=app.initializeApp(cfg);db=dbMod.getDatabase(appInstance);auth=authMod.getAuth(appInstance);firebase={ref:dbMod.ref,get:dbMod.get,set:dbMod.set,update:dbMod.update,onValue:dbMod.onValue,runTransaction:dbMod.runTransaction,signInAnonymously:authMod.signInAnonymously,onDisconnect:dbMod.onDisconnect};
 firebase.onValue(firebase.ref(db,'.info/connected'),snapshot=>{
  serverConnected=snapshot.val()===true;
- remoteReady=serverConnected&&remote!==null;
+ updateRoomAvailability();
  if(!serverConnected){
   connectionVersion++;
   activeSession=null;
