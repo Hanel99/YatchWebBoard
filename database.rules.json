@@ -7,8 +7,8 @@
     "admins": {
       "$uid": {
         "$token": {
-          ".read": "auth != null && auth.uid === $uid && root.child('secret/adminPin').isString() && data.val() === root.child('secret/adminPin').val()",
-          ".write": "auth != null && auth.uid === $uid && (!newData.exists() || (root.child('secret/adminPin').isString() && newData.val() === root.child('secret/adminPin').val()))"
+          ".read": "auth != null && auth.uid === $uid && data.isString() && (root.child('secret/adminPin').isString() || root.child('secret/adminPin').isNumber()) && data.val() === '' + root.child('secret/adminPin').val()",
+          ".write": "auth != null && auth.uid === $uid && (!newData.exists() || (newData.isString() && (root.child('secret/adminPin').isString() || root.child('secret/adminPin').isNumber()) && newData.val() === '' + root.child('secret/adminPin').val()))"
         }
       }
     },
@@ -19,7 +19,7 @@
           ".write": "auth != null",
           "activeSessions": {
             "$token": {
-              ".validate": "newData.child('role').val() !== 'admin' || (data.child('role').val() === 'admin' && newData.child('uid').val() === data.child('uid').val() && newData.child('nameKey').val() === data.child('nameKey').val()) || (auth != null && newData.child('uid').val() === auth.uid && root.child('secret/adminPin').isString() && root.child('admins').child(auth.uid).child($token).val() === root.child('secret/adminPin').val())"
+              ".validate": "newData.child('role').val() !== 'admin' || (data.child('role').val() === 'admin' && newData.child('uid').val() === data.child('uid').val() && newData.child('nameKey').val() === data.child('nameKey').val()) || (auth != null && newData.child('uid').val() === auth.uid && (root.child('secret/adminPin').isString() || root.child('secret/adminPin').isNumber()) && root.child('admins').child(auth.uid).child($token).val() === '' + root.child('secret/adminPin').val())"
             }
           }
         }
