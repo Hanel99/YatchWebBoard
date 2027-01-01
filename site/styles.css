@@ -90,12 +90,12 @@ button{border:1px solid #cbd5e1;border-radius:10px;padding:10px 14px;background:
 #board .section td{height:8px!important}
 #board tr.total{position:relative;z-index:6}
 #board tr.total.floating td{box-shadow:0 -6px 14px -4px #1e293b55}
+#board [data-rank]{--rank-bg:#e5e7eb}
 #board [data-rank="1"]{--rank-bg:#ffd978}
-#board [data-rank="2"]{--rank-bg:#d7e1ee}
-#board [data-rank="3"]{--rank-bg:#f5c4a1}
-#board [data-rank="4"]{--rank-bg:#e6d8fa}
+#board [data-rank].last-place{--rank-bg:#c89c75}
 #board thead th[data-rank],#board tr.total td[data-rank]{background:var(--rank-bg)!important}
-#board thead .rank-label:not([hidden]){display:block;font-size:11px;line-height:14px;font-weight:750}
+#board .rank-label:not([hidden]){display:block;font-size:11px;line-height:14px;font-weight:750}
+#board .total-value{display:block;line-height:1.1}
 #board thead input.name,#board thead input.name:disabled{font-weight:650}
 #board thead th[data-rank] input.name{height:calc(100% - 14px)!important;font-weight:900}
 .mobile-tip{display:none!important}

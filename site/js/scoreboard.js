@@ -114,7 +114,10 @@ export function renderBoard(state){
  function addRow(id,label,kind='normal'){
   markup+=`<tr class="${kind}"><td>${label}</td>`;
   for(let p=state.botEnabled?-1:0;p<state.players.length;p++){
-   if(kind!=='normal'){
+   if(kind==='total'){
+    const rankLabel=p>=0?'<span class="rank-label" hidden></span>':'';
+    markup+=`<td data-result="${id}-${p}">${rankLabel}<span class="total-value"></span></td>`;
+   }else if(kind==='summary'){
     markup+=`<td data-result="${id}-${p}"></td>`;
    }else if(p===-1){
     markup+=`<td class="bot-cell" data-bot="${id}">${esc(state.botScores?.[id])}</td>`;
@@ -157,9 +160,10 @@ export function refreshTotals(state){
   const upperTotal=sum(state,p,upperIds);
   const bonus=upperTotal>=63?35:0;
   const total=upperTotal+bonus+sum(state,p,otherIds);
-  for(const [key,value] of [['upper',upperTotal+'/63'],['bonus','+'+bonus],['total',total]]){
+  for(const [key,value] of [['upper',upperTotal+'/63'],['bonus','+'+bonus]]){
    pinnedBoard.querySelector(`[data-result="${key}-${p}"]`).textContent=value;
   }
+  pinnedBoard.querySelector(`[data-result="total-${p}"] .total-value`).textContent=total;
   if(p<0||!state.players[p]?.trim()||isEmptySlot(state.players[p]))continue;
   if(scoreIds.some(id=>{
    const score=state.scores[p+':'+id];
@@ -172,22 +176,21 @@ export function refreshTotals(state){
  let rank=0;
  for(const [index,entry] of ranked.entries()){
   if(entry.total!==ranked[index-1]?.total)rank=index+1;
-  if(rank>4)break;
+  if(rank>5)break;
   ranks.set(entry.p,rank);
  }
+ const lastRank=ranks.get(ranked.at(-1)?.p);
  for(const [p] of state.players.entries()){
   const header=pinnedBoard.querySelector(`[data-player-column="${p}"]`);
   const totalCell=pinnedBoard.querySelector(`[data-result="total-${p}"]`);
-  const label=header.querySelector('.rank-label');
   const rank=ranks.get(p);
-  if(rank){
-   header.dataset.rank=totalCell.dataset.rank=rank;
-   label.textContent=rank+'위';
-  }else{
-   delete header.dataset.rank;
-   delete totalCell.dataset.rank;
-   label.textContent='';
+  for(const cell of [header,totalCell]){
+   if(rank)cell.dataset.rank=rank;
+   else delete cell.dataset.rank;
+   cell.classList.toggle('last-place',rank>1&&rank===lastRank);
+   const label=cell.querySelector('.rank-label');
+   label.textContent=rank?rank+'위':'';
+   label.hidden=!rank;
   }
-  label.hidden=!rank;
  }
 }
