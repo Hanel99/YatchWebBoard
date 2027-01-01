@@ -152,19 +152,30 @@ async function joinWithName(name,participating=true,recover=false){
  const target=firebase.ref(db,'rooms/'+remote+'/data');
  const sessionTarget=firebase.ref(db,'rooms/'+remote+'/data/activeSessions/'+token);
  const session={token,nameKey:key,role:key===ADMIN_NAME?'admin':'player',participating,version,target:sessionTarget,disconnect:firebase.onDisconnect(sessionTarget)};
- let assigned=-1,reason='빈 참가자 칸이 없습니다. 관리자에게 인원 추가를 요청하세요.';
+ let assigned=-1,reason='점수판 정보를 불러오지 못했습니다. 다시 연결한 뒤 참가해 주세요.';
  try{
   // 서버에 연결 종료 정리를 먼저 예약한 뒤 이름과 참가 슬롯을 함께 확보한다.
   await session.disconnect.remove();
   const result=await firebase.runTransaction(target,current=>{
    assigned=-1;
+   reason='점수판 정보를 불러오지 못했습니다. 다시 연결한 뒤 참가해 주세요.';
    if(version!==connectionVersion||!serverConnected)return;
    if(!current||!Array.isArray(current.players))return;
    if(!recover&&Object.values(current.activeSessions||{}).some(entry=>entry.nameKey===key)){
     reason='이미 사용중인 이름입니다.';return;
    }
    let index=-1;
-   if(participating){index=current.players.findIndex(n=>NameKey(n)===key);if(index<0)index=current.players.findIndex(n=>isEmptySlot(n));if(index<0)return;current.players[index]=name;}
+   if(participating){
+    index=current.players.findIndex(n=>NameKey(n)===key);
+    if(index<0)index=current.players.findIndex(isEmptySlot);
+    if(index<0){
+     reason=current.players.length<5
+      ?'참가 칸이 찼습니다. 기존 이름으로 다시 참가하거나 관리자에게 인원 추가를 요청하세요.'
+      :'참가 칸 5개가 찼습니다. 기존 이름으로 다시 참가하거나 관리자에게 자리를 비워 달라고 요청하세요.';
+     return;
+    }
+    current.players[index]=name;
+   }
    current.activeSessions=recover?{}:(current.activeSessions||{});
    current.activeSessions[token]={nameKey:key,role:session.role};
    assigned=index;return current;
