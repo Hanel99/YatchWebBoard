@@ -6,12 +6,31 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const possiblePoker=new Set();for(let a=1;a<=6;a++)for(let b=1;b<=6;b++)for(let c=1;c<=6;c++)for(let d=1;d<=6;d++)for(let e=1;e<=6;e++){let dice=[a,b,c,d,e],freq={};for(const v of dice)freq[v]=(freq[v]||0)+1;if(Math.max(...Object.values(freq))>=4)possiblePoker.add(a+b+c+d+e)}
 const possibleFullHouse=new Set();for(let triple=1;triple<=6;triple++)for(let pair=1;pair<=6;pair++)if(triple!==pair)possibleFullHouse.add(triple*3+pair*2);for(let face=1;face<=6;face++)possibleFullHouse.add(face*5);
 
-export function validateScore(id,raw){if(raw==='')return null;if(!/^(0|[1-9][0-9]*)$/.test(String(raw)))return '앞에 0을 붙이거나 음수·소수는 입력할 수 없습니다.';const n=Number(raw);if(!Number.isSafeInteger(n))return '정수만 입력할 수 있습니다.';if(id.startsWith('r'))return null;if(n===0)return null;if(n<0)return '0점 이상의 점수를 입력하세요.';
-if(/^u[0-5]$/.test(id)){const face=Number(id[1])+1;if(n>face*5||n%face!==0)return `${face}번 항목은 0~${face*5}점 사이의 ${face}의 배수만 가능합니다.`;return null}
-if(id==='l0')return n>=5&&n<=30?null:'초이스는 0점 또는 5~30점만 가능합니다.';
-if(id==='l1')return possiblePoker.has(n)?null:'포카인드는 같은 숫자 4개 이상일 때의 주사위 5개 합계여야 합니다.';
-if(id==='l2')return possibleFullHouse.has(n)?null:'풀하우스는 3개+2개 또는 같은 눈 5개의 주사위 합계여야 합니다.';
-const fixed={'l3':15,'l4':30,'l5':50};if(id in fixed)return n===fixed[id]?null:`이 항목은 0점 또는 ${fixed[id]}점만 가능합니다.`;return null}
+export function validateScore(id,raw){
+ if(raw==='')return null;
+ const value=String(raw);
+ const n=Number(value);
+ if(id.startsWith('r')){
+  const min=-100,max=300;
+  if(!/^(0|-?[1-9][0-9]*)$/.test(value)||n<min||n>max){
+   return `로컬룰 점수는 ${min}~${max} 사이의 정수만 입력할 수 있습니다.`;
+  }
+  return null;
+ }
+ if(!/^(0|[1-9][0-9]*)$/.test(value))return '앞에 0을 붙이거나 음수·소수는 입력할 수 없습니다.';
+ if(!Number.isSafeInteger(n))return '정수만 입력할 수 있습니다.';
+ if(n===0)return null;
+ if(/^u[0-5]$/.test(id)){
+  const face=Number(id[1])+1;
+  return n>face*5||n%face!==0?`${face}번 항목은 0~${face*5}점 사이의 ${face}의 배수만 가능합니다.`:null;
+ }
+ if(id==='l0')return n>=5&&n<=30?null:'초이스는 0점 또는 5~30점만 가능합니다.';
+ if(id==='l1')return possiblePoker.has(n)?null:'포카인드는 같은 숫자 4개 이상일 때의 주사위 5개 합계여야 합니다.';
+ if(id==='l2')return possibleFullHouse.has(n)?null:'풀하우스는 3개+2개 또는 같은 눈 5개의 주사위 합계여야 합니다.';
+ const fixed={'l3':15,'l4':30,'l5':50};
+ if(id in fixed&&n!==fixed[id])return `이 항목은 0점 또는 ${fixed[id]}점만 가능합니다.`;
+ return null;
+}
 
 export function isEmptySlot(name){return /^플레이어 [1-5]$/.test(String(name||''))}
 
@@ -113,6 +132,9 @@ export function renderBoard(state){
 
  function addRow(id,label,kind='normal'){
   markup+=`<tr class="${kind}"><td>${label}</td>`;
+  const localRule=id.startsWith('r');
+  const inputAttributes=localRule?'inputmode="text"':'inputmode="numeric" pattern="[0-9]*"';
+  const scoreLabel=localRule?`로컬룰 ${Number(id.slice(1))+1}`:label;
   for(let p=state.botEnabled?-1:0;p<state.players.length;p++){
    if(kind==='total'){
     const rankLabel=p>=0?'<span class="rank-label" hidden></span>':'';
@@ -123,7 +145,7 @@ export function renderBoard(state){
     markup+=`<td class="bot-cell" data-bot="${id}">${esc(state.botScores?.[id])}</td>`;
    }else{
     const score=state.scores[p+':'+id];
-    markup+=`<td><input class="score" inputmode="numeric" type="text" pattern="[0-9]*" data-score="${id}" data-p="${p}" aria-label="${esc(label)} 점수" value="${esc(score)}" disabled></td>`;
+    markup+=`<td><input class="score" type="text" ${inputAttributes} data-score="${id}" data-p="${p}" aria-label="${esc(scoreLabel)} 점수" value="${esc(score)}" disabled></td>`;
    }
   }
   markup+='</tr>';
